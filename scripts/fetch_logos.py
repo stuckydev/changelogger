@@ -26,10 +26,10 @@ SOURCES = {
         "filename": "1password.png",
         "source_note": "1password.com apple-touch-icon",
     },
-    "actual": {
-        "url": "https://raw.githubusercontent.com/actualbudget/actual/master/packages/desktop-client/public/favicon.ico",
-        "filename": "actual.ico",
-        "source_note": "actualbudget/actual official app favicon",
+    "dockhand": {
+        "url": "https://raw.githubusercontent.com/Finsys/dockhand/master/static/apple-touch-icon.png",
+        "filename": "dockhand.png",
+        "source_note": "Finsys/dockhand official apple-touch-icon",
     },
     "winutil": {
         "url": "https://github.com/ChrisTitusTech.png",
@@ -51,15 +51,10 @@ SOURCES = {
         "filename": "powertoys.ico",
         "source_note": "microsoft/PowerToys official settings icon",
     },
-    "jetkvm": {
-        "url": "https://github.com/jetkvm.png",
-        "filename": "jetkvm.png",
-        "source_note": "jetkvm GitHub organization avatar",
-    },
-    "naowhforever": {
-        "url": "https://github.com/naowh-gaming.png",
-        "filename": "naowhforever.png",
-        "source_note": "naowh-gaming GitHub organization avatar",
+    "omarchy": {
+        "url": "https://raw.githubusercontent.com/omacom/omarchy/master/icon.png",
+        "filename": "omarchy.png",
+        "source_note": "omacom/omarchy official icon.png",
     },
 }
 

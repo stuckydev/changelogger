@@ -21,16 +21,16 @@ apps:
     parser: rss
 
   - slug: cursor
-    name: Cursor
+    name: Grok Build
     category: saas
     source_url: https://cursor.com/changelog
     parser: cursor_html
 
-  - slug: actual
-    name: Actual Budget
+  - slug: dockhand
+    name: Dockhand
     category: selfhosted
-    github_repo: actualbudget/actual
-    parser: actual_blog
+    github_repo: Finsys/dockhand
+    parser: github_releases
 
   - slug: mtgarena
     name: MTG Arena
@@ -46,14 +46,6 @@ apps:
       - Sealed
       - Limited
 
-  - slug: naowhforever
-    name: Naowh Forever
-    subtitle: UI
-    category: games
-    github_repo: naowh-gaming/NaowhForever
-    parser: github_releases
-    entries_limit: 1
-
   - slug: winutil
     name: WinUtil
     subtitle: Chris Titus Tech
@@ -67,8 +59,8 @@ apps:
     github_repo: microsoft/PowerToys
     parser: github_releases
 
-  - slug: jetkvm
-    name: JetKVM
+  - slug: omarchy
+    name: Omarchy
     category: utilities
-    github_repo: jetkvm/kvm
+    github_repo: omacom/omarchy
     parser: github_releases

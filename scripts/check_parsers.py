@@ -135,6 +135,31 @@ def _check_github() -> None:
     assert len(entries) == 1, entries
     assert entries[0].title == "v1.2.3"
     assert "Fixed the thing" in entries[0].highlights
+    assert draft_from_release(
+        {
+            "id": 3,
+            "tag_name": "v4.6.0-rc2",
+            "name": "v4.6.0-rc2",
+            "prerelease": True,
+            "draft": False,
+            "html_url": "https://github.com/omacom/omarchy/releases/tag/v4.6.0-rc2",
+            "published_at": "2024-06-03T12:00:00Z",
+            "body": "- Release candidate only\n",
+        }
+    ) is None
+    stable = draft_from_release(
+        {
+            "id": 4,
+            "tag_name": "v4.6.1",
+            "name": "v4.6.1",
+            "prerelease": False,
+            "draft": False,
+            "html_url": "https://github.com/omacom/omarchy/releases/tag/v4.6.1",
+            "published_at": "2024-06-04T12:00:00Z",
+            "body": "- Stable fix\n",
+        }
+    )
+    assert stable is not None and stable.tag_name == "v4.6.1"
     store_noise = "Microsoft Store updates can sometimes lag behind"
     assert is_github_noise(store_noise)
     assert not is_noise_line(store_noise)
@@ -368,9 +393,9 @@ def _entry(slug: str, day: int) -> StoredEntry:
 
 def _check_feed_cap() -> None:
     apps = {
-        "naowhforever": _app(
-            slug="naowhforever",
-            name="Naowh Forever",
+        "limited": _app(
+            slug="limited",
+            name="Limited",
             source_url="https://example.com",
             parser="github_releases",
             category="games",
@@ -378,7 +403,7 @@ def _check_feed_cap() -> None:
         ),
         "cursor": _app(
             slug="cursor",
-            name="Cursor",
+            name="Grok Build",
             source_url="https://example.com",
             parser="cursor_html",
             category="saas",
@@ -386,24 +411,33 @@ def _check_feed_cap() -> None:
     }
     capped = cap_entries_per_app(
         [
-            _entry("naowhforever", 24),
-            _entry("naowhforever", 23),
+            _entry("limited", 24),
+            _entry("limited", 23),
             _entry("cursor", 22),
             _entry("cursor", 21),
             _entry("cursor", 20),
         ],
         apps,
     )
-    assert [entry.id for entry in capped] == ["naowhforever-24", "cursor-22", "cursor-21"]
+    assert [entry.id for entry in capped] == ["limited-24", "cursor-22", "cursor-21"]
 
 
 def _check_catalog() -> None:
     apps = {app.slug: app for app in load_apps()}
-    assert apps["actual"].parser == "actual_blog"
+    assert "actual" not in apps
+    assert "naowhforever" not in apps
+    assert "jetkvm" not in apps
     assert apps["mtgarena"].parser == "mtgarena_notes"
-    assert apps["actual"].github_repo == "actualbudget/actual"
-    assert apps["naowhforever"].entries_limit == 1
+    assert apps["cursor"].name == "Grok Build"
+    assert apps["cursor"].parser == "cursor_html"
+    assert apps["cursor"].source_url == "https://cursor.com/changelog"
     assert apps["cursor"].entries_limit == 2
+    assert apps["dockhand"].parser == "github_releases"
+    assert apps["dockhand"].github_repo == "Finsys/dockhand"
+    assert apps["dockhand"].source_url == "https://github.com/Finsys/dockhand/releases"
+    assert apps["omarchy"].parser == "github_releases"
+    assert apps["omarchy"].github_repo == "omacom/omarchy"
+    assert apps["omarchy"].source_url == "https://github.com/omacom/omarchy/releases"
 
 
 def main() -> None:
