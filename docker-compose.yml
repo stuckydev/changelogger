@@ -6,8 +6,10 @@ services:
     container_name: changelogger
     restart: unless-stopped
     init: true
+    # Optional: .env is gitignored, so Arcane's clean git-sync checkout does not have it.
     env_file:
-      - .env
+      - path: .env
+        required: false
     ports:
       - "47173:8000"
     volumes:
