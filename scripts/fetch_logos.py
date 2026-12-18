@@ -22,7 +22,7 @@ SOURCES = {
         "source_note": "todoist.com apple-touch-icon",
     },
     "1password": {
-        "url": "https://1password.com/apple-touch-icon.png",
+        "url": "https://1password.com/img/favicon/apple-touch-icon-v2.png",
         "filename": "1password.png",
         "source_note": "1password.com apple-touch-icon",
     },

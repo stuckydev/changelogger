@@ -431,6 +431,7 @@ def _check_catalog() -> None:
     assert apps["cursor"].name == "Grok Build"
     assert apps["cursor"].parser == "cursor_html"
     assert apps["cursor"].source_url == "https://cursor.com/changelog"
+    assert apps["todoist"].source_url == "https://www.todoist.com/help/todoist/product-updates/2026-changelog-HD3jJAtLd"
     assert apps["cursor"].entries_limit == 2
     assert apps["dockhand"].parser == "github_releases"
     assert apps["dockhand"].github_repo == "Finsys/dockhand"
