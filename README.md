@@ -63,7 +63,7 @@ Deploy on a host running [Arcane](https://getarcane.app) via Git Sync so pushes 
    - Compose file: `docker-compose.yml`
    - **Sync entire directory**: on (needs `Dockerfile`, `app/`, etc.)
    - **Auto Sync**: on (e.g. 5 min interval)
-3. Open the project → set `.env` (not in git):
+3. Optional: set `.env` on the project (not in git) when the host user is not uid/gid 1000, or to set `TZ`. Sync still loads without it:
 
    ```env
    TZ=Europe/Berlin
