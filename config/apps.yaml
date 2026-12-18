@@ -10,7 +10,7 @@ apps:
   - slug: todoist
     name: Todoist
     category: saas
-    source_url: https://www.todoist.com/help/articles/2026-changelog-HD3jJAtLd
+    source_url: https://www.todoist.com/help/todoist/product-updates/2026-changelog-HD3jJAtLd
     parser: todoist_html
 
   - slug: 1password
