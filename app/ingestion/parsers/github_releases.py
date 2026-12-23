@@ -17,7 +17,14 @@ _GITHUB_NOISE_RE = re.compile(
     r"please watch it on youtube|see the announcement on x|"
     r"microsoft store updates can sometimes lag|flathub|"
     r"ad blocker|preventing the video|watch the demo|"
-    r"join the |waitlist)",
+    r"join the |waitlist|"
+    r"^download\s*:|^sha-?256\s*:|^checksum\s*:|"
+    r"https?://\S+\.iso\b|iso\.omarchy\.(?:org|cn)|"
+    r"full changelog\s*:|made their first contribution|"
+    r"release notes:|"
+    r"install on new machines|you can upgrade existing machines|"
+    r"update existing installations using|always take a backup|"
+    r"watch the full introduction)",
     re.I,
 )
 

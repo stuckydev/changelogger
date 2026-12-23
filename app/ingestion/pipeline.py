@@ -8,6 +8,7 @@ from app.ingestion.errors import FetchError
 from app.ingestion.fetcher import GitHubReleaseDraft, draft_from_release, fetch_github_releases, fetch_source, fetch_steam_news, fetch_text
 from app.ingestion.normalize import finalize_entry
 from app.ingestion.parsers.actual_blog import blog_url_if_needed, parse_actual_draft
+from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
 from app.ingestion.parsers.cursor_html import parse_cursor_html
 from app.ingestion.parsers.github_releases import parse_github_releases
 from app.ingestion.parsers.mtgarena_notes import extract_mtgarena_highlights
@@ -110,5 +111,22 @@ async def _parse_source(app: AppConfig) -> list[ParsedEntry]:
                 raise ValueError(f"App '{app.slug}': steam_news source_url must contain a Steam app id")
             payload = await fetch_steam_news(appid)
             return parse_steam_news(payload, source_url=app.source_url, limit=limit)
+        case "cachyos_blog":
+            return await _parse_cachyos_blog(app, limit)
         case _:
             assert_never(parser)
+
+
+async def _parse_cachyos_blog(app: AppConfig, limit: int) -> list[ParsedEntry]:
+    entries = parse_cachyos_rss(await fetch_source(app), limit=limit)
+    results: list[ParsedEntry] = []
+    for entry in entries:
+        try:
+            lines = highlights_from_cachyos_html(await fetch_text(entry.source_url))
+        except FetchError:
+            logger.warning("CachyOS blog fetch failed for %s (%s)", app.slug, entry.source_url)
+            lines = []
+        if lines:
+            entry.highlights = lines
+        results.append(entry)
+    return results

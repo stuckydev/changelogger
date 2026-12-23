@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -7,6 +8,8 @@ from app.catalog.apps import AppConfig
 from app.ingestion.errors import FetchError
 from app.infra.http import get_http_client
 from app.utils.date_utils import parse_datetime, parse_datetime_or_now
+
+_RC_RE = re.compile(r"(?:^|[-._\s])rc\d*(?:$|[-._\s])", re.I)
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,8 @@ def draft_from_release(release: dict) -> GitHubReleaseDraft | None:
     html_url = (release.get("html_url") or "").strip()
     title = (release.get("name") or tag_name or "Release").strip()
     if not tag_name and not html_url:
+        return None
+    if _RC_RE.search(tag_name) or _RC_RE.search(title):
         return None
     published = parse_datetime(release.get("published_at")) or parse_datetime_or_now(
         release.get("created_at")

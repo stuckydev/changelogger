@@ -56,6 +56,11 @@ SOURCES = {
         "filename": "omarchy.png",
         "source_note": "omacom/omarchy official icon.png",
     },
+    "cachyos": {
+        "url": "https://github.com/CachyOS.png",
+        "filename": "cachyos.png",
+        "source_note": "CachyOS GitHub organization avatar",
+    },
 }
 
 
