@@ -29,6 +29,7 @@ ParserType = Literal[
     "steam_news",
     "actual_blog",
     "mtgarena_notes",
+    "cachyos_blog",
 ]
 
 GITHUB_PARSERS: frozenset[str] = frozenset({"github_releases", "actual_blog"})

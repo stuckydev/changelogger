@@ -16,6 +16,7 @@ from app.ingestion import pipeline
 from app.ingestion.fetcher import draft_from_release
 from app.ingestion.normalize import finalize_entry, is_noise_line, normalize_highlights
 from app.ingestion.parsers.actual_blog import parse_actual_draft
+from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
 from app.ingestion.parsers.cursor_html import parse_cursor_html
 from app.ingestion.parsers.github_releases import extract_body_lines, is_github_noise, parse_github_releases
 from app.ingestion.parsers.mtgarena_notes import extract_mtgarena_highlights
@@ -123,6 +124,61 @@ TODOIST_HTML = """
 </body></html>
 """
 
+OMARCHY_BODY = """
+This patch release brings more than a hundred fixes since Omarchy 4.6.1.
+
+You can upgrade existing machines with `Update > Omarchy`.
+
+Install on new machines with the ISO:
+
+- Download: https://iso.omarchy.org/omarchy-4.6.2-x86.iso
+- SHA256: `69f49dca35f5a5e2c3d3573b7fc86cfd4dea57ad335cc8ebb3d962a9c037ae90`
+- x86_64: https://iso.omarchy.cn/omarchy-cn-4.6.2-x86.iso (`16e21b4dee392159521d6f0795f5c64628f65680d79f824c8b52896d7f3f513a`)
+
+## New hardware
+
+- Support the Microsoft Surface Pro 12th Edition
+- Support the Radxa Orion O6 and O6N boards
+"""
+
+CACHYOS_RSS = """<?xml version="1.0"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>CachyOS November 2026 Release</title>
+      <link>https://cachyos.org/blog/2611-november-release/</link>
+      <guid>https://cachyos.org/blog/2611-november-release/</guid>
+      <pubDate>Sun, 22 Nov 2026 12:19:15 GMT</pubDate>
+      <description>Easy Anti-Cheat Support, Recovery Environment, Package Installer Revamp</description>
+    </item>
+    <item>
+      <title>CachyOS Recap 2025 and Merry Christmas</title>
+      <link>https://cachyos.org/blog/2025-christmas-new-year/</link>
+      <guid>https://cachyos.org/blog/2025-christmas-new-year/</guid>
+      <pubDate>Thu, 25 Dec 2025 16:22:43 GMT</pubDate>
+      <description>Christmas and new year</description>
+    </item>
+  </channel>
+</rss>
+"""
+
+CACHYOS_HTML = """
+<html><body>
+<article>
+  <ul>
+    <li>Easy Anti-Cheat:
+      <ul>
+        <li>Added linux-cachyos-eac, an EAC-compatible kernel variant</li>
+        <li>Added eac-setup and eac-status scripts to cachyos-settings</li>
+      </ul>
+    </li>
+    <li>CDN: https://iso.cachyos.org/desktop/261123/cachyos-desktop-linux-261123.iso</li>
+    <li>Patreon: https://www.patreon.com/CachyOS</li>
+  </ul>
+</article>
+</body></html>
+"""
+
 
 def _app(**kwargs) -> AppConfig:
     kwargs.setdefault("logo_src", "/static/logos/demo.png")
@@ -173,6 +229,23 @@ def _check_github() -> None:
         "Bag Space: puts the cheapest item at the far end with the cheapest on the left.",
         "Short fix",
     ]
+    omarchy = extract_body_lines(OMARCHY_BODY)
+    assert omarchy == [
+        "Support the Microsoft Surface Pro 12th Edition",
+        "Support the Radxa Orion O6 and O6N boards",
+    ]
+    assert draft_from_release(
+        {
+            "id": 5,
+            "tag_name": "v4.6.0-rc2",
+            "name": "v4.6.0-rc2",
+            "prerelease": False,
+            "draft": False,
+            "html_url": "https://github.com/omacom/omarchy/releases/tag/v4.6.0-rc2",
+            "published_at": "2024-06-03T12:00:00Z",
+            "body": "- Release candidate only\n",
+        }
+    ) is None
 
 
 def _check_rss() -> None:
@@ -422,6 +495,18 @@ def _check_feed_cap() -> None:
     assert [entry.id for entry in capped] == ["limited-24", "cursor-22", "cursor-21"]
 
 
+def _check_cachyos() -> None:
+    entries = parse_cachyos_rss(CACHYOS_RSS, limit=5)
+    assert len(entries) == 1, entries
+    assert entries[0].title == "CachyOS November 2026 Release"
+    assert entries[0].source_url == "https://cachyos.org/blog/2611-november-release/"
+    highlights = highlights_from_cachyos_html(CACHYOS_HTML)
+    assert highlights == [
+        "Added linux-cachyos-eac, an EAC-compatible kernel variant",
+        "Added eac-setup and eac-status scripts to cachyos-settings",
+    ]
+
+
 def _check_catalog() -> None:
     apps = {app.slug: app for app in load_apps()}
     assert "actual" not in apps
@@ -439,6 +524,9 @@ def _check_catalog() -> None:
     assert apps["omarchy"].parser == "github_releases"
     assert apps["omarchy"].github_repo == "omacom/omarchy"
     assert apps["omarchy"].source_url == "https://github.com/omacom/omarchy/releases"
+    assert apps["cachyos"].parser == "cachyos_blog"
+    assert apps["cachyos"].source_url == "https://cachyos.org/rss.xml"
+    assert apps["cachyos"].logo_src.endswith("cachyos.webp")
 
 
 def main() -> None:
@@ -449,6 +537,7 @@ def main() -> None:
     _check_notion()
     _check_cursor()
     _check_todoist()
+    _check_cachyos()
     _check_finalize_owns_normalize()
     _check_pipeline()
     _check_steam_news()
