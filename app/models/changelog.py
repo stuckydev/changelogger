@@ -8,7 +8,7 @@ from datetime import datetime
 from app.settings import ENTRIES_PER_APP
 
 
-@dataclass
+@dataclass(frozen=True)
 class ParsedEntry:
     external_id: str
     title: str

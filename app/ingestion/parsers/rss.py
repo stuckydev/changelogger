@@ -3,12 +3,17 @@ from __future__ import annotations
 import feedparser
 from bs4 import BeautifulSoup
 
+from app.catalog.apps import AppConfig
+from app.ingestion.fetcher import fetch_text
 from app.models.changelog import ParsedEntry
-from app.settings import ENTRIES_PER_APP
 from app.utils.date_utils import parse_datetime_or_now
 
 
-def parse_rss(content: str, *, limit: int = ENTRIES_PER_APP) -> list[ParsedEntry]:
+async def parse(app: AppConfig) -> list[ParsedEntry]:
+    return parse_rss(await fetch_text(app.source_url))
+
+
+def parse_rss(content: str) -> list[ParsedEntry]:
     feed = feedparser.parse(content)
     if not feed.entries:
         return []
@@ -18,13 +23,7 @@ def parse_rss(content: str, *, limit: int = ENTRIES_PER_APP) -> list[ParsedEntry
         key=lambda entry: parse_datetime_or_now(entry.get("published") or entry.get("updated")),
         reverse=True,
     )
-
-    results: list[ParsedEntry] = []
-    for item in sorted_items:
-        results.append(_parse_rss_item(item))
-        if len(results) >= limit:
-            break
-    return results
+    return [_parse_rss_item(item) for item in sorted_items]
 
 
 def _parse_rss_item(item) -> ParsedEntry:

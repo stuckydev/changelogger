@@ -1,8 +1,14 @@
 from __future__ import annotations
 
+import json
 import re
 
 from bs4 import BeautifulSoup
+
+from app.catalog.apps import AppConfig
+from app.ingestion.fetcher import fetch_text
+from app.models.changelog import ParsedEntry
+from app.utils.date_utils import parse_datetime_or_now
 
 PREFERRED_HEADING_RE = re.compile(
     r"\b(general notes|game updates?|notable bug fixes|bug fixes?|gameplay|bugs)\b",
@@ -93,3 +99,56 @@ def _filter_bullets(lines: list[str]) -> list[str]:
             continue
         result.append(text)
     return result
+
+
+async def parse(app: AppConfig) -> list[ParsedEntry]:
+    return parse_mtgarena_notes(await fetch_text(app.source_url), source_url=app.source_url)
+
+
+def parse_mtgarena_notes(content: str, *, source_url: str) -> list[ParsedEntry]:
+    try:
+        data = json.loads(content)
+    except json.JSONDecodeError:
+        return []
+
+    articles = data.get("articles") or []
+    if not articles:
+        return []
+
+    sorted_articles = sorted(
+        articles,
+        key=lambda item: parse_datetime_or_now(item.get("created_at") or item.get("updated_at")),
+        reverse=True,
+    )
+
+    results: list[ParsedEntry] = []
+    for article in sorted_articles:
+        entry = _parse_article(article, fallback_source_url=source_url)
+        if entry is not None:
+            results.append(entry)
+    return results
+
+
+def _parse_article(article: dict, *, fallback_source_url: str) -> ParsedEntry | None:
+    title = (article.get("title") or "Patch Notes").strip()
+    body = article.get("body") or ""
+    if not body.strip():
+        return None
+
+    highlights = extract_mtgarena_highlights(body)
+    if not highlights:
+        return None
+
+    article_id = article.get("id")
+    if article_id is None:
+        return None
+
+    published = parse_datetime_or_now(article.get("created_at") or article.get("updated_at"))
+    source = (article.get("html_url") or fallback_source_url).strip()
+    return ParsedEntry(
+        external_id=str(article_id),
+        title=title,
+        highlights=highlights,
+        source_url=source,
+        published_at=published,
+    )

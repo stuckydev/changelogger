@@ -5,9 +5,10 @@ from datetime import datetime
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
+from app.catalog.apps import AppConfig
+from app.ingestion.fetcher import fetch_text
 from app.ingestion.normalize import is_noise_line
 from app.models.changelog import ParsedEntry
-from app.settings import ENTRIES_PER_APP
 
 DATE_RE = re.compile(
     r"^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+\d{4}$"
@@ -15,7 +16,11 @@ DATE_RE = re.compile(
 TITLE_PREFIX_RE = re.compile(r"^[\U0001F300-\U0001FAFF⭐📣🐛⚙️]+\s*")
 
 
-def parse_todoist_html(content: str, *, source_url: str, limit: int = ENTRIES_PER_APP) -> list[ParsedEntry]:
+async def parse(app: AppConfig) -> list[ParsedEntry]:
+    return parse_todoist_html(await fetch_text(app.source_url), source_url=app.source_url)
+
+
+def parse_todoist_html(content: str, *, source_url: str) -> list[ParsedEntry]:
     soup = BeautifulSoup(content, "html.parser")
     main = soup.find("article") or soup.find("main") or soup.body
     if not main:
@@ -34,15 +39,10 @@ def parse_todoist_html(content: str, *, source_url: str, limit: int = ENTRIES_PE
         buffer_lines = []
 
     for node in main.descendants:
-        if len(sections) >= limit and current_date is None:
-            break
-
         if isinstance(node, Tag) and node.name == "h2":
             heading = node.get_text(" ", strip=True)
             if DATE_RE.match(heading):
                 flush_section()
-                if len(sections) >= limit:
-                    break
                 current_date = _parse_heading_date(heading)
                 continue
 
@@ -64,7 +64,7 @@ def parse_todoist_html(content: str, *, source_url: str, limit: int = ENTRIES_PE
     flush_section()
 
     results: list[ParsedEntry] = []
-    for current_date, headline, buffer_lines in sections[:limit]:
+    for current_date, headline, buffer_lines in sections:
         title = headline or _format_entry_date(current_date)
         external_id = current_date.date().isoformat()
 

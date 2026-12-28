@@ -5,16 +5,21 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
+from app.catalog.apps import AppConfig
+from app.ingestion.fetcher import fetch_text
 from app.ingestion.normalize import is_noise_line
 from app.models.changelog import ParsedEntry
-from app.settings import ENTRIES_PER_APP
 from app.utils.date_utils import parse_datetime
 
 CHANGELOG_HREF_RE = re.compile(r"^/changelog/[^/?#]+$")
 CHANGELOG_HEADER_RE = re.compile(r"^\d+(?:\.\d+)*\s+[A-Za-z]{3}\s+\d{1,2},\s+\d{4}\s·\sChangelog$")
 
 
-def parse_cursor_html(content: str, *, source_url: str, limit: int = ENTRIES_PER_APP) -> list[ParsedEntry]:
+async def parse(app: AppConfig) -> list[ParsedEntry]:
+    return parse_cursor_html(await fetch_text(app.source_url), source_url=app.source_url)
+
+
+def parse_cursor_html(content: str, *, source_url: str) -> list[ParsedEntry]:
     soup = BeautifulSoup(content, "html.parser")
     base = source_url.rstrip("/").removesuffix("/changelog")
     candidates: list[ParsedEntry] = []
@@ -23,8 +28,6 @@ def parse_cursor_html(content: str, *, source_url: str, limit: int = ENTRIES_PER
         entry = _parse_article(article, base=base)
         if entry is not None:
             candidates.append(entry)
-        if len(candidates) >= limit:
-            break
 
     return candidates
 

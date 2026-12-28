@@ -12,21 +12,25 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from app.catalog.apps import AppConfig, load_apps
-from app.ingestion import pipeline
-from app.ingestion.fetcher import draft_from_release
 from app.ingestion.normalize import finalize_entry, is_noise_line, normalize_highlights
+from app.ingestion.parsers import rss as rss_parser
 from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
 from app.ingestion.parsers.cursor_html import parse_cursor_html
-from app.ingestion.parsers.github_releases import extract_body_lines, is_github_noise, parse_github_releases
-from app.ingestion.parsers.mtgarena_notes import extract_mtgarena_highlights
+from app.ingestion.parsers.github_releases import (
+    draft_from_release,
+    extract_body_lines,
+    is_github_noise,
+    parse_github_releases,
+)
+from app.ingestion.parsers.mtgarena_notes import parse_mtgarena_notes
 from app.ingestion.parsers.rss import parse_rss
 from app.ingestion.parsers.todoist_html import parse_todoist_html
-from app.ingestion.parsers.zendesk_articles import parse_zendesk_articles
-from app.models.changelog import ParsedEntry, StoredEntry
+from app.ingestion.pipeline import parse_recent
+from app.models.changelog import ParsedEntry, StoredEntry, pick_recent
 from app.presentation.highlight import highlight_terms
-from app.presentation.view_models import build_feed_views, cap_entries_per_app
+from app.presentation.view_models import build_feed_views
 import app.storage.db as storage_db
-from app.storage.entries_repo import count_entries, list_entries
+from app.storage.entries_repo import count_entries, list_entries, replace_recent
 from app.storage.schema import init_schema
 
 GITHUB_RELEASES = [
@@ -169,7 +173,7 @@ def _app(**kwargs) -> AppConfig:
 
 def _check_github() -> None:
     drafts = [draft for release in GITHUB_RELEASES if (draft := draft_from_release(release))]
-    entries = parse_github_releases(drafts, limit=5)
+    entries = parse_github_releases(drafts)
     assert len(entries) == 1, entries
     assert entries[0].title == "v1.2.3"
     assert "Fixed the thing" in entries[0].highlights
@@ -231,24 +235,19 @@ def _check_github() -> None:
 
 
 def _check_rss() -> None:
-    entries = parse_rss(RSS, limit=5)
+    entries = parse_rss(RSS)
     assert len(entries) == 1
     assert entries[0].highlights == ["Ship it"]
 
 
 def _check_zendesk() -> None:
-    entries = parse_zendesk_articles(
-        ZENDESK,
-        source_url="https://example.com",
-        limit=5,
-        extract_highlights=extract_mtgarena_highlights,
-    )
+    entries = parse_mtgarena_notes(ZENDESK, source_url="https://example.com")
     assert len(entries) == 1
     assert entries[0].highlights == ["Challenge queue fix"]
 
 
 def _check_cursor() -> None:
-    entries = parse_cursor_html(CURSOR_HTML, source_url="https://cursor.com/changelog", limit=5)
+    entries = parse_cursor_html(CURSOR_HTML, source_url="https://cursor.com/changelog")
     assert len(entries) == 1, entries
     assert entries[0].title == "0.50.5 · Agent layout"
     assert entries[0].source_url == "https://cursor.com/changelog/agent-layout"
@@ -257,7 +256,7 @@ def _check_cursor() -> None:
 
 
 def _check_todoist() -> None:
-    entries = parse_todoist_html(TODOIST_HTML, source_url="https://example.com/changelog", limit=5)
+    entries = parse_todoist_html(TODOIST_HTML, source_url="https://example.com/changelog")
     assert len(entries) == 1, entries
     assert entries[0].title == "Quick add"
     assert entries[0].external_id == "2024-06-01"
@@ -301,15 +300,15 @@ def _check_pipeline() -> None:
         category="utilities",
     )
 
-    async def _fake_fetch(_app):
+    async def _fake_fetch(_url):
         return RSS
 
-    original = pipeline.fetch_source
-    pipeline.fetch_source = _fake_fetch
+    original = rss_parser.fetch_text
+    rss_parser.fetch_text = _fake_fetch
     try:
-        entries = asyncio.run(pipeline.parse_recent(app))
+        entries = asyncio.run(parse_recent(app))
     finally:
-        pipeline.fetch_source = original
+        rss_parser.fetch_text = original
     assert len(entries) == 1
     assert entries[0].highlights == ["Ship it"]
 
@@ -341,50 +340,31 @@ def _check_mtg_view() -> None:
     assert str(dirty) == "Search and responsiveness: Better"
 
 
-def _entry(slug: str, day: int) -> StoredEntry:
-    return StoredEntry(
-        id=f"{slug}-{day}",
-        app_slug=slug,
-        title=slug,
+def _parsed(external_id: str, day: int) -> ParsedEntry:
+    return ParsedEntry(
+        external_id=external_id,
+        title=external_id,
         highlights=[],
         source_url="https://example.com",
         published_at=datetime(2026, 10, day),
     )
 
 
-def _check_feed_cap() -> None:
-    apps = {
-        "limited": _app(
-            slug="limited",
-            name="Limited",
-            source_url="https://example.com",
-            parser="github_releases",
-            category="games",
-            entries_limit=1,
-        ),
-        "cursor": _app(
-            slug="cursor",
-            name="Grok Build",
-            source_url="https://example.com",
-            parser="cursor_html",
-            category="saas",
-        ),
-    }
-    capped = cap_entries_per_app(
+def _check_pick_recent() -> None:
+    picked = pick_recent(
         [
-            _entry("limited", 24),
-            _entry("limited", 23),
-            _entry("cursor", 22),
-            _entry("cursor", 21),
-            _entry("cursor", 20),
+            _parsed("older", 20),
+            _parsed("newest", 24),
+            _parsed("newest", 23),
+            _parsed("middle", 22),
         ],
-        apps,
+        limit=2,
     )
-    assert [entry.id for entry in capped] == ["limited-24", "cursor-22", "cursor-21"]
+    assert [entry.external_id for entry in picked] == ["newest", "middle"]
 
 
 def _check_cachyos() -> None:
-    entries = parse_cachyos_rss(CACHYOS_RSS, limit=5)
+    entries = parse_cachyos_rss(CACHYOS_RSS)
     assert len(entries) == 1, entries
     assert entries[0].title == "CachyOS November 2026 Release"
     assert entries[0].source_url == "https://cachyos.org/blog/2611-november-release/"
@@ -421,12 +401,30 @@ def _check_storage() -> None:
                 ),
             )
             db.commit()
-            entries = list_entries(db, app_slugs=["cursor"], limit=5)
+            entries = list_entries(db, app_slugs=["cursor"])
             assert count_entries(db) == 1
             assert len(entries) == 1
             assert entries[0].title == "Title"
             assert entries[0].highlights == ["Ship it"]
-            assert list_entries(db, app_slugs=[], limit=5) == []
+            assert list_entries(db, app_slugs=[]) == []
+            written = replace_recent(
+                db,
+                "cursor",
+                [
+                    ParsedEntry(
+                        external_id="ext2",
+                        title="Newer",
+                        highlights=["Next"],
+                        source_url="https://example.com/2",
+                        published_at=datetime(2024, 6, 2),
+                    )
+                ],
+            )
+            db.commit()
+            stored = list_entries(db, app_slugs=["cursor"])
+            assert written == 1
+            assert len(stored) == 1
+            assert stored[0].title == "Newer"
         finally:
             db.close()
 
@@ -471,7 +469,7 @@ def main() -> None:
     _check_finalize_owns_normalize()
     _check_pipeline()
     _check_mtg_view()
-    _check_feed_cap()
+    _check_pick_recent()
     _check_storage()
     _check_catalog()
     print("ok")
