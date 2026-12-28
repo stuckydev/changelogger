@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.catalog.apps import AppConfig, load_apps
 from app.ingestion.normalize import finalize_entry, is_noise_line, normalize_highlights
+from app.ingestion.parsers import cachyos_blog
 from app.ingestion.parsers import rss as rss_parser
 from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
 from app.ingestion.parsers.cursor_html import parse_cursor_html
@@ -136,6 +137,20 @@ CACHYOS_RSS = """<?xml version="1.0"?>
       <guid>https://cachyos.org/blog/2611-november-release/</guid>
       <pubDate>Sun, 22 Nov 2026 12:19:15 GMT</pubDate>
       <description>Easy Anti-Cheat Support, Recovery Environment, Package Installer Revamp</description>
+    </item>
+    <item>
+      <title>CachyOS August 2026 Release</title>
+      <link>https://cachyos.org/blog/2608-august-release/</link>
+      <guid>https://cachyos.org/blog/2608-august-release/</guid>
+      <pubDate>Sun, 09 Aug 2026 17:46:32 GMT</pubDate>
+      <description>August release</description>
+    </item>
+    <item>
+      <title>CachyOS June 2026 Release</title>
+      <link>https://cachyos.org/blog/2606-june-release/</link>
+      <guid>https://cachyos.org/blog/2606-june-release/</guid>
+      <pubDate>Sun, 07 Jun 2026 12:00:00 GMT</pubDate>
+      <description>June release</description>
     </item>
     <item>
       <title>CachyOS Recap 2025 and Merry Christmas</title>
@@ -365,14 +380,50 @@ def _check_pick_recent() -> None:
 
 def _check_cachyos() -> None:
     entries = parse_cachyos_rss(CACHYOS_RSS)
-    assert len(entries) == 1, entries
-    assert entries[0].title == "CachyOS November 2026 Release"
+    assert [entry.title for entry in entries] == [
+        "CachyOS November 2026 Release",
+        "CachyOS August 2026 Release",
+        "CachyOS June 2026 Release",
+    ]
     assert entries[0].source_url == "https://cachyos.org/blog/2611-november-release/"
     highlights = highlights_from_cachyos_html(CACHYOS_HTML)
     assert highlights == [
         "Added linux-cachyos-eac, an EAC-compatible kernel variant",
         "Added eac-setup and eac-status scripts to cachyos-settings",
     ]
+
+    fetched: list[str] = []
+
+    async def _fake_fetch(url: str) -> str:
+        fetched.append(url)
+        if url == "https://cachyos.org/rss.xml":
+            return CACHYOS_RSS
+        return CACHYOS_HTML
+
+    app = _app(
+        slug="cachyos",
+        name="CachyOS",
+        source_url="https://cachyos.org/rss.xml",
+        parser="cachyos_blog",
+        category="utilities",
+        entries_limit=2,
+    )
+    original = cachyos_blog.fetch_text
+    cachyos_blog.fetch_text = _fake_fetch
+    try:
+        parsed = asyncio.run(cachyos_blog.parse(app))
+    finally:
+        cachyos_blog.fetch_text = original
+    assert [entry.title for entry in parsed] == [
+        "CachyOS November 2026 Release",
+        "CachyOS August 2026 Release",
+    ]
+    assert fetched[0] == "https://cachyos.org/rss.xml"
+    assert set(fetched[1:]) == {
+        "https://cachyos.org/blog/2611-november-release/",
+        "https://cachyos.org/blog/2608-august-release/",
+    }
+    assert parsed[0].highlights == highlights
 
 
 def _check_storage() -> None:
