@@ -29,10 +29,6 @@ def is_noise_line(text: str) -> bool:
     return not bullet or bool(NOISE_RE.search(bullet))
 
 
-def has_useful_highlights(lines: list[str]) -> bool:
-    return bool(normalize_highlights(lines, limit=1))
-
-
 def normalize_highlights(lines: list[str], *, limit: int = HIGHLIGHT_LIMIT) -> list[str]:
     result: list[str] = []
     seen: set[str] = set()
