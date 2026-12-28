@@ -53,8 +53,7 @@ def list_entries(
 
 
 def count_entries(db: sqlite3.Connection) -> int:
-    row = db.execute("SELECT COUNT(*) FROM changelog_entries").fetchone()
-    return int(row[0]) if row else 0
+    return db.execute("SELECT COUNT(*) FROM changelog_entries").fetchone()[0]
 
 
 def latest_sync(db: sqlite3.Connection) -> datetime | None:
@@ -98,4 +97,4 @@ def get_last_new_entries_count(db: sqlite3.Connection) -> int | None:
         "SELECT int_value FROM sync_metadata WHERE key = ?",
         (LAST_NEW_ENTRIES_KEY,),
     ).fetchone()
-    return int(row[0]) if row else None
+    return row[0] if row else None

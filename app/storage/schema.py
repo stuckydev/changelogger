@@ -73,9 +73,6 @@ def _recreate_if_schema_drift(db: sqlite3.Connection) -> None:
 
 
 def _trim_app_rows(db: sqlite3.Connection) -> None:
-    if "changelog_entries" not in _table_names(db):
-        return
-
     db.execute(
         """
         DELETE FROM changelog_entries
