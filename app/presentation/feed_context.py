@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import sqlite3
+
 from fastapi import Request
-from sqlalchemy.orm import Session
 
 from app.catalog.apps import apps_by_slug, apps_sorted_by_last_update
 from app.presentation.view_models import (
@@ -35,7 +36,7 @@ def _request_theme_and_muted(request: Request) -> tuple[str, list[str]]:
     return theme, muted
 
 
-def build_sidebar_context(db: Session, request: Request) -> SidebarContext:
+def build_sidebar_context(db: sqlite3.Connection, request: Request) -> SidebarContext:
     theme, muted = _request_theme_and_muted(request)
     app_last_updates = latest_published_per_app(db)
     return SidebarContext(
@@ -49,7 +50,7 @@ def build_sidebar_context(db: Session, request: Request) -> SidebarContext:
     )
 
 
-def build_feed_context(db: Session, request: Request) -> FeedContext:
+def build_feed_context(db: sqlite3.Connection, request: Request) -> FeedContext:
     _, muted = _request_theme_and_muted(request)
     visible = visible_apps_from_muted(muted)
     apps = apps_by_slug()
@@ -60,7 +61,7 @@ def build_feed_context(db: Session, request: Request) -> FeedContext:
     )
 
 
-def build_page_context(db: Session, request: Request) -> PageContext:
+def build_page_context(db: sqlite3.Connection, request: Request) -> PageContext:
     return PageContext(
         feed=build_feed_context(db, request),
         sidebar=build_sidebar_context(db, request),

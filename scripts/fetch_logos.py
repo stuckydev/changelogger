@@ -1,19 +1,25 @@
-"""One-off helper to download official app logos into app/static/logos/."""
+"""One-off helper to download official app logos into app/static/logos/.
+
+Needs Pillow: pip install Pillow
+"""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
 import httpx
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.infra.logos import ensure_thumb
+from app.infra.logos import thumb_path_for_slug
 from app.settings import HTTP_TIMEOUT, STATIC_DIR, USER_AGENT
 
 LOGO_DIR = STATIC_DIR / "logos"
 HEADERS = {"User-Agent": USER_AGENT}
+THUMB_SIZE = 48
+RASTER_EXTENSIONS = {".png", ".ico", ".webp", ".jpg", ".jpeg", ".gif"}
 
 SOURCES = {
     "todoist": {
@@ -62,6 +68,29 @@ SOURCES = {
         "source_note": "CachyOS GitHub organization avatar",
     },
 }
+
+
+def _write_thumb(source: Path, target: Path) -> None:
+    with Image.open(source) as image:
+        image = image.convert("RGBA")
+        image.thumbnail((THUMB_SIZE, THUMB_SIZE), Image.Resampling.LANCZOS)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        image.save(target, format="WEBP", quality=82, method=4)
+
+
+def ensure_thumb(source: Path, slug: str) -> Path | None:
+    if source.suffix.lower() not in RASTER_EXTENSIONS:
+        return None
+
+    target = thumb_path_for_slug(slug)
+    try:
+        if target.exists() and target.stat().st_mtime >= source.stat().st_mtime:
+            return target
+        _write_thumb(source, target)
+        return target
+    except Exception:
+        print(f"Could not create logo thumbnail for {slug}", file=sys.stderr)
+        return None
 
 
 def main() -> None:

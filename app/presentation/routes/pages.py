@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
-from sqlalchemy.orm import Session
 
 from app.presentation.feed_context import build_page_context
 from app.presentation.jinja import render_page
@@ -16,7 +16,7 @@ router = APIRouter()
 
 
 @router.get("/", response_class=HTMLResponse)
-def index(request: Request, db: Annotated[Session, Depends(get_db)]):
+def index(request: Request, db: Annotated[sqlite3.Connection, Depends(get_db)]):
     raw_cookie = request.cookies.get(COOKIE_MUTED_APPS)
     page = build_page_context(db, request)
     response = render_page(

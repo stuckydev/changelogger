@@ -10,11 +10,10 @@ from fastapi.staticfiles import StaticFiles
 
 from app.catalog.apps import apps_by_slug, load_apps
 from app.infra.http import close_http_client
-from app.infra.logos import ensure_logo_thumbs
 from app.ingestion.sync import sync_all
 from app.presentation.routes import api, health, pages
 from app.settings import STATIC_DIR
-from app.storage.db import SessionLocal, engine
+from app.storage.db import connect
 from app.storage.migrations import run_migrations
 from app.utils.date_utils import seconds_until_next_hour
 
@@ -22,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 async def _sync_once(label: str) -> None:
-    db = SessionLocal()
+    db = connect()
     try:
         results = await sync_all(db)
         logger.info(
@@ -46,8 +45,7 @@ async def _run_sync_loop() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("Changelogger started")
-    run_migrations(engine)
-    ensure_logo_thumbs()
+    run_migrations()
     load_apps.cache_clear()
     apps_by_slug.cache_clear()
 
