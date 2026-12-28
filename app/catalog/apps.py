@@ -22,17 +22,12 @@ CATEGORY_LABELS: dict[AppCategory, str] = {
 ParserType = Literal[
     "rss",
     "todoist_html",
-    "notion_html",
     "github_releases",
     "cursor_html",
-    "zendesk_articles",
-    "steam_news",
-    "actual_blog",
     "mtgarena_notes",
     "cachyos_blog",
 ]
 
-GITHUB_PARSERS: frozenset[str] = frozenset({"github_releases", "actual_blog"})
 _PARSER_NAMES: frozenset[str] = frozenset(get_args(ParserType))
 
 
@@ -89,7 +84,7 @@ def load_apps() -> tuple[AppConfig, ...]:
         github_repo = item.get("github_repo")
         source_url = item.get("source_url")
 
-        if parser in GITHUB_PARSERS:
+        if parser == "github_releases":
             if not github_repo:
                 raise ValueError(f"App '{slug}': {parser} requires github_repo")
             if not source_url:

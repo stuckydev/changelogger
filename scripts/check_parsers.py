@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -15,14 +14,11 @@ from app.catalog.apps import AppConfig, load_apps
 from app.ingestion import pipeline
 from app.ingestion.fetcher import draft_from_release
 from app.ingestion.normalize import finalize_entry, is_noise_line, normalize_highlights
-from app.ingestion.parsers.actual_blog import parse_actual_draft
 from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
 from app.ingestion.parsers.cursor_html import parse_cursor_html
 from app.ingestion.parsers.github_releases import extract_body_lines, is_github_noise, parse_github_releases
 from app.ingestion.parsers.mtgarena_notes import extract_mtgarena_highlights
-from app.ingestion.parsers.notion_html import parse_notion_html
 from app.ingestion.parsers.rss import parse_rss
-from app.ingestion.parsers.steam_news import parse_steam_news
 from app.ingestion.parsers.todoist_html import parse_todoist_html
 from app.ingestion.parsers.zendesk_articles import parse_zendesk_articles
 from app.models.changelog import ParsedEntry, StoredEntry
@@ -77,24 +73,6 @@ ZENDESK = """{
     }
   ]
 }"""
-
-ACTUAL_RELEASE = {
-    "id": 10,
-    "tag_name": "v24.10.0",
-    "name": "Release v24.10.0",
-    "prerelease": False,
-    "draft": False,
-    "html_url": "https://github.com/actualbudget/actual/releases/tag/v24.10.0",
-    "published_at": "2024-10-01T12:00:00Z",
-    "body": "## Changes\n\n- Improved reconciliation for shared accounts\n",
-}
-
-NOTION_HTML = """
-<html><body>
-  <a href="/releases/2024-06-01/"><h2>Databases everywhere</h2></a>
-  <article><p>A long enough paragraph about databases that should become a highlight.</p></article>
-</body></html>
-"""
 
 CURSOR_HTML = """
 <html><body>
@@ -265,62 +243,6 @@ def _check_zendesk() -> None:
     assert entries[0].highlights == ["Challenge queue fix"]
 
 
-def _check_actual() -> None:
-    draft = draft_from_release(ACTUAL_RELEASE)
-    assert draft is not None
-    entry = parse_actual_draft(draft)
-    assert entry.title == "Improved reconciliation for shared accounts"
-    assert "Improved reconciliation for shared accounts" in entry.highlights
-
-    patch_draft = draft_from_release(
-        {
-            "id": 11,
-            "tag_name": "v26.8.1",
-            "name": "v26.8.1",
-            "prerelease": False,
-            "draft": False,
-            "html_url": "https://github.com/actualbudget/actual/releases/tag/v26.8.1",
-            "published_at": "2024-10-02T12:00:00Z",
-            "body": ":link: [View release notes](https://actualbudget.org/blog/release-26.8.1)\n",
-        }
-    )
-    assert patch_draft is not None
-    patch_blog = """
-    <html><body><main>
-      <h1>Release 26.8.1</h1>
-      <ul>
-        <li>#8628 Fix intermittent app freezes with 100% CPU usage — thanks matt-fidd</li>
-        <li>#8662 Fix context menu showing on multi-account views — thanks matt-fidd</li>
-        <li>announcement</li>
-      </ul>
-    </main></body></html>
-    """
-    patch = parse_actual_draft(patch_draft, patch_blog)
-    assert patch.title == "Release 26.8.1"
-    assert patch.highlights[0] == "Fix intermittent app freezes with 100% CPU usage — thanks matt-fidd"
-    assert not any(line.startswith("#") for line in patch.highlights)
-
-    mixed_blog = """
-    <html><body><main>
-      <h1>Release 26.8.0</h1>
-      <ul>
-        <li>Age of Money report released as a first-party feature</li>
-        <li>#8540 Promote the Age of Money report to a stable feature — thanks youngcw</li>
-      </ul>
-    </main></body></html>
-    """
-    mixed = parse_actual_draft(patch_draft, mixed_blog)
-    assert mixed.highlights == ["Age of Money report released as a first-party feature"]
-
-
-def _check_notion() -> None:
-    entries = parse_notion_html(NOTION_HTML, source_url="https://www.notion.com/releases", limit=5)
-    assert len(entries) == 1
-    assert entries[0].title == "Databases everywhere"
-    assert entries[0].source_url == "https://www.notion.com/releases/2024-06-01/"
-    assert any("databases" in line.lower() for line in entries[0].highlights)
-
-
 def _check_cursor() -> None:
     entries = parse_cursor_html(CURSOR_HTML, source_url="https://cursor.com/changelog", limit=5)
     assert len(entries) == 1, entries
@@ -386,44 +308,6 @@ def _check_pipeline() -> None:
         pipeline.fetch_source = original
     assert len(entries) == 1
     assert entries[0].highlights == ["Ship it"]
-
-
-def _check_steam_news() -> None:
-    payload = {
-        "appnews": {
-            "appid": 669330,
-            "newsitems": [
-                {
-                    "gid": "1",
-                    "title": "No title",
-                    "contents": "[list][*][p]Should be ignored[/p][/*][/list]",
-                    "date": 1700002000,
-                    "appid": 669330,
-                },
-                {
-                    "gid": "2",
-                    "title": "Update 1.0",
-                    "contents": (
-                        "[list][*][p]\\[Crawler] HP 10 → 12[/p][/*]"
-                        "[*][p]Fixed a bug[/p][/*][/list]"
-                        "[h1][b]Feedback & Bug Reports[/b][/h1]"
-                        "[list][*][p]Discord[/p][/*][/list]"
-                    ),
-                    "date": 1700001000,
-                    "appid": 669330,
-                },
-            ],
-        }
-    }
-    entries = parse_steam_news(
-        json.dumps(payload),
-        source_url="https://steamdb.info/app/669330/patchnotes/",
-        limit=5,
-    )
-    assert len(entries) == 1, entries
-    assert entries[0].title == "Update 1.0"
-    assert entries[0].highlights == ["[Crawler] HP 10 → 12", "Fixed a bug"]
-    assert entries[0].source_url == "https://store.steampowered.com/news/app/669330/"
 
 
 def _check_mtg_view() -> None:
@@ -533,14 +417,11 @@ def main() -> None:
     _check_github()
     _check_rss()
     _check_zendesk()
-    _check_actual()
-    _check_notion()
     _check_cursor()
     _check_todoist()
     _check_cachyos()
     _check_finalize_owns_normalize()
     _check_pipeline()
-    _check_steam_news()
     _check_mtg_view()
     _check_feed_cap()
     _check_catalog()
