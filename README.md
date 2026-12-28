@@ -67,7 +67,6 @@ Deploy on a host running [Arcane](https://getarcane.app) via Git Sync so pushes 
 
    ```env
    TZ=Europe/Berlin
-   PORT=47173
    UID=1000
    GID=1000
    ```

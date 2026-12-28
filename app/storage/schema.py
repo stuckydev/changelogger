@@ -46,10 +46,10 @@ CREATE TABLE IF NOT EXISTS sync_metadata (
 """
 
 
-def run_migrations() -> None:
+def init_schema() -> None:
     db = connect()
     try:
-        _ensure_changelog_entries_schema(db)
+        _recreate_if_schema_drift(db)
         db.executescript(_SCHEMA)
         _trim_app_rows(db)
         db.commit()
@@ -62,7 +62,7 @@ def _table_names(db: sqlite3.Connection) -> set[str]:
     return {row[0] for row in rows}
 
 
-def _ensure_changelog_entries_schema(db: sqlite3.Connection) -> None:
+def _recreate_if_schema_drift(db: sqlite3.Connection) -> None:
     if "changelog_entries" not in _table_names(db):
         return
 

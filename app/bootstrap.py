@@ -14,7 +14,7 @@ from app.ingestion.sync import sync_all
 from app.presentation.routes import api, health, pages
 from app.settings import STATIC_DIR
 from app.storage.db import connect
-from app.storage.migrations import run_migrations
+from app.storage.schema import init_schema
 from app.utils.date_utils import seconds_until_next_hour
 
 logger = logging.getLogger(__name__)
@@ -45,7 +45,7 @@ async def _run_sync_loop() -> None:
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     logger.info("Changelogger started")
-    run_migrations()
+    init_schema()
     load_apps.cache_clear()
     apps_by_slug.cache_clear()
 

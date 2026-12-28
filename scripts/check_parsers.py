@@ -27,7 +27,7 @@ from app.presentation.highlight import highlight_terms
 from app.presentation.view_models import build_feed_views, cap_entries_per_app
 import app.storage.db as storage_db
 from app.storage.entries_repo import count_entries, list_entries
-from app.storage.migrations import run_migrations
+from app.storage.schema import init_schema
 
 GITHUB_RELEASES = [
     {
@@ -400,7 +400,7 @@ def _check_storage() -> None:
         data_dir = Path(tmp)
         storage_db.DATA_DIR = data_dir
         storage_db.DB_PATH = data_dir / "changelogger.db"
-        run_migrations()
+        init_schema()
         db = storage_db.connect()
         try:
             db.execute(
@@ -433,9 +433,17 @@ def _check_storage() -> None:
 
 def _check_catalog() -> None:
     apps = {app.slug: app for app in load_apps()}
-    assert "actual" not in apps
-    assert "naowhforever" not in apps
-    assert "jetkvm" not in apps
+    assert set(apps) == {
+        "todoist",
+        "1password",
+        "cursor",
+        "dockhand",
+        "mtgarena",
+        "winutil",
+        "powertoys",
+        "omarchy",
+        "cachyos",
+    }
     assert apps["mtgarena"].parser == "mtgarena_notes"
     assert apps["cursor"].name == "Grok Build"
     assert apps["cursor"].parser == "cursor_html"
