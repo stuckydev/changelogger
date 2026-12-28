@@ -12,7 +12,7 @@ from app.catalog.apps import AppConfig
 from app.ingestion.errors import FetchError
 from app.ingestion.fetcher import fetch_text
 from app.ingestion.normalize import is_noise_line
-from app.models.changelog import ParsedEntry
+from app.models.changelog import ParsedEntry, pick_recent
 from app.utils.date_utils import parse_datetime_or_now
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,10 @@ _DOWNLOAD_NOISE_RE = re.compile(
 
 
 async def parse(app: AppConfig) -> list[ParsedEntry]:
-    entries = parse_cachyos_rss(await fetch_text(app.source_url))
+    entries = pick_recent(
+        parse_cachyos_rss(await fetch_text(app.source_url)),
+        limit=app.entries_limit,
+    )
     htmls = await asyncio.gather(*[_article_html(app.slug, entry) for entry in entries])
     results: list[ParsedEntry] = []
     for entry, html in zip(entries, htmls, strict=True):
