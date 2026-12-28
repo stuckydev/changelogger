@@ -23,10 +23,11 @@ def resolve_logo_src(slug: str, logo_url: str | None = None) -> str:
         return logo_url
     for extension in (".png", ".ico", ".webp", ".jpg", ".jpeg", ".svg"):
         path = LOGO_DIR / f"{slug}{extension}"
-        if path.exists():
-            if extension != ".svg":
-                thumb = thumb_url_for_slug(slug)
-                if thumb:
-                    return thumb
-            return f"/static/logos/{slug}{extension}"
+        if not path.exists():
+            continue
+        if extension != ".svg":
+            thumb = thumb_url_for_slug(slug)
+            if thumb:
+                return thumb
+        return f"/static/logos/{slug}{extension}"
     return f"/static/logos/{slug}.png"
