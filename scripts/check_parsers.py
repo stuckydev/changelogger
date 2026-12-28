@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import tempfile
 from datetime import datetime
 from pathlib import Path
 
@@ -24,6 +25,9 @@ from app.ingestion.parsers.zendesk_articles import parse_zendesk_articles
 from app.models.changelog import ParsedEntry, StoredEntry
 from app.presentation.highlight import highlight_terms
 from app.presentation.view_models import build_feed_views, cap_entries_per_app
+import app.storage.db as storage_db
+from app.storage.entries_repo import count_entries, list_entries
+from app.storage.migrations import run_migrations
 
 GITHUB_RELEASES = [
     {
@@ -391,6 +395,42 @@ def _check_cachyos() -> None:
     ]
 
 
+def _check_storage() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        data_dir = Path(tmp)
+        storage_db.DATA_DIR = data_dir
+        storage_db.DB_PATH = data_dir / "changelogger.db"
+        run_migrations()
+        db = storage_db.connect()
+        try:
+            db.execute(
+                """
+                INSERT INTO changelog_entries (
+                    id, app_slug, external_id, title, highlights, source_url, published_at, fetched_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "row1",
+                    "cursor",
+                    "ext1",
+                    "Title",
+                    '["Ship it"]',
+                    "https://example.com",
+                    "2024-06-01 12:00:00",
+                    "2024-06-01 12:00:00",
+                ),
+            )
+            db.commit()
+            entries = list_entries(db, app_slugs=["cursor"], limit=5)
+            assert count_entries(db) == 1
+            assert len(entries) == 1
+            assert entries[0].title == "Title"
+            assert entries[0].highlights == ["Ship it"]
+            assert list_entries(db, app_slugs=[], limit=5) == []
+        finally:
+            db.close()
+
+
 def _check_catalog() -> None:
     apps = {app.slug: app for app in load_apps()}
     assert "actual" not in apps
@@ -424,6 +464,7 @@ def main() -> None:
     _check_pipeline()
     _check_mtg_view()
     _check_feed_cap()
+    _check_storage()
     _check_catalog()
     print("ok")
 

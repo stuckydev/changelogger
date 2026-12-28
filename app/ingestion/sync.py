@@ -2,57 +2,66 @@ from __future__ import annotations
 
 import asyncio
 import logging
-
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+import sqlite3
 
 from app.catalog.apps import AppConfig, load_apps
 from app.ingestion.errors import FetchError
 from app.ingestion.pipeline import parse_recent
 from app.models.changelog import ParsedEntry, highlights_to_json, make_entry_id
-from app.storage.entries_repo import save_last_new_entries_count
-from app.storage.models import AppSyncStatus, ChangelogEntry
+from app.storage.entries_repo import dump_datetime, save_last_new_entries_count
 from app.utils.date_utils import now_utc_naive
 
 logger = logging.getLogger(__name__)
 
 
-def replace_recent(db: Session, app: AppConfig, entries: list[ParsedEntry]) -> int:
-    now = now_utc_naive()
-    previous_ids = set(
-        db.scalars(select(ChangelogEntry.external_id).where(ChangelogEntry.app_slug == app.slug))
-    )
+def replace_recent(db: sqlite3.Connection, app: AppConfig, entries: list[ParsedEntry]) -> int:
+    now = dump_datetime(now_utc_naive())
+    previous_ids = {
+        row[0]
+        for row in db.execute(
+            "SELECT external_id FROM changelog_entries WHERE app_slug = ?",
+            (app.slug,),
+        )
+    }
     new_count = sum(1 for entry in entries if entry.external_id not in previous_ids)
 
-    db.execute(delete(ChangelogEntry).where(ChangelogEntry.app_slug == app.slug))
+    db.execute("DELETE FROM changelog_entries WHERE app_slug = ?", (app.slug,))
     for entry in entries:
-        db.add(
-            ChangelogEntry(
-                id=make_entry_id(app.slug, entry.external_id),
-                app_slug=app.slug,
-                external_id=entry.external_id,
-                title=entry.title,
-                highlights=highlights_to_json(entry.highlights),
-                source_url=entry.source_url,
-                published_at=entry.published_at,
-                fetched_at=now,
-            )
+        db.execute(
+            """
+            INSERT INTO changelog_entries (
+                id, app_slug, external_id, title, highlights, source_url, published_at, fetched_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                make_entry_id(app.slug, entry.external_id),
+                app.slug,
+                entry.external_id,
+                entry.title,
+                highlights_to_json(entry.highlights),
+                entry.source_url,
+                dump_datetime(entry.published_at),
+                now,
+            ),
         )
     return new_count
 
 
-def record_sync_status(db: Session, app_slug: str, error: str | None) -> None:
-    now = now_utc_naive()
-    row = db.get(AppSyncStatus, app_slug)
-    if row is None:
-        db.add(AppSyncStatus(app_slug=app_slug, last_sync_at=now, last_error=error))
-    else:
-        row.last_sync_at = now
-        row.last_error = error
+def record_sync_status(db: sqlite3.Connection, app_slug: str, error: str | None) -> None:
+    db.execute(
+        """
+        INSERT INTO app_sync_status (app_slug, last_sync_at, last_error)
+        VALUES (?, ?, ?)
+        ON CONFLICT(app_slug) DO UPDATE SET
+            last_sync_at = excluded.last_sync_at,
+            last_error = excluded.last_error
+        """,
+        (app_slug, dump_datetime(now_utc_naive()), error),
+    )
 
 
 def _persist_app_sync(
-    db: Session,
+    db: sqlite3.Connection,
     app: AppConfig,
     outcome: list[ParsedEntry] | FetchError,
 ) -> tuple[str | None, int]:
@@ -86,14 +95,16 @@ async def _fetch_entries(app: AppConfig) -> tuple[AppConfig, list[ParsedEntry] |
         return app, FetchError(str(exc))
 
 
-def prune_removed_apps(db: Session, known_slugs: set[str]) -> None:
+def prune_removed_apps(db: sqlite3.Connection, known_slugs: set[str]) -> None:
     if not known_slugs:
         return
-    db.execute(delete(ChangelogEntry).where(~ChangelogEntry.app_slug.in_(known_slugs)))
-    db.execute(delete(AppSyncStatus).where(~AppSyncStatus.app_slug.in_(known_slugs)))
+    placeholders = ",".join("?" * len(known_slugs))
+    params = tuple(known_slugs)
+    db.execute(f"DELETE FROM changelog_entries WHERE app_slug NOT IN ({placeholders})", params)
+    db.execute(f"DELETE FROM app_sync_status WHERE app_slug NOT IN ({placeholders})", params)
 
 
-async def sync_all(db: Session) -> dict[str, str | None]:
+async def sync_all(db: sqlite3.Connection) -> dict[str, str | None]:
     apps = load_apps()
     known_slugs = {app.slug for app in apps}
     prune_removed_apps(db, known_slugs)

@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
 
 from app.catalog.apps import all_slugs
 from app.presentation.feed_context import build_feed_context, build_sidebar_context
@@ -23,7 +23,7 @@ class PreferencesPayload(BaseModel):
 
 
 @router.get("/feed", response_class=HTMLResponse)
-def feed_partial(request: Request, db: Annotated[Session, Depends(get_db)]):
+def feed_partial(request: Request, db: Annotated[sqlite3.Connection, Depends(get_db)]):
     return render_page(
         request,
         "partials/feed.html",
@@ -32,7 +32,7 @@ def feed_partial(request: Request, db: Annotated[Session, Depends(get_db)]):
 
 
 @router.get("/sidebar")
-def sidebar_partial(request: Request, db: Annotated[Session, Depends(get_db)]):
+def sidebar_partial(request: Request, db: Annotated[sqlite3.Connection, Depends(get_db)]):
     sidebar = build_sidebar_context(db, request)
     return JSONResponse(
         {
