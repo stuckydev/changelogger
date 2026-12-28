@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import sqlite3
 
-from app.catalog.apps import load_apps
-from app.settings import ENTRIES_PER_APP
 from app.storage.db import connect
 
 CHANGELOG_ENTRY_COLUMNS = {
@@ -51,7 +49,6 @@ def init_schema() -> None:
     try:
         _recreate_if_schema_drift(db)
         db.executescript(_SCHEMA)
-        _trim_app_rows(db)
         db.commit()
     finally:
         db.close()
@@ -70,40 +67,3 @@ def _recreate_if_schema_drift(db: sqlite3.Connection) -> None:
     if columns != CHANGELOG_ENTRY_COLUMNS:
         # Personal SQLite cache: schema drift wipes entries; next sync repopulates.
         db.execute("DROP TABLE IF EXISTS changelog_entries")
-
-
-def _trim_app_rows(db: sqlite3.Connection) -> None:
-    db.execute(
-        """
-        DELETE FROM changelog_entries
-        WHERE id NOT IN (
-            SELECT id FROM (
-                SELECT id,
-                       ROW_NUMBER() OVER (
-                           PARTITION BY app_slug ORDER BY published_at DESC
-                       ) AS row_num
-                FROM changelog_entries
-            ) ranked
-            WHERE row_num <= ?
-        )
-        """,
-        (ENTRIES_PER_APP,),
-    )
-    for app in load_apps():
-        if app.entries_limit >= ENTRIES_PER_APP:
-            continue
-        db.execute(
-            """
-            DELETE FROM changelog_entries
-            WHERE app_slug = ?
-              AND id NOT IN (
-                SELECT id FROM (
-                    SELECT id FROM changelog_entries
-                    WHERE app_slug = ?
-                    ORDER BY published_at DESC
-                    LIMIT ?
-                )
-              )
-            """,
-            (app.slug, app.slug, app.entries_limit),
-        )

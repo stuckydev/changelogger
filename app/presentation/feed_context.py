@@ -10,7 +10,6 @@ from app.presentation.view_models import (
     PageContext,
     SidebarContext,
     build_feed_views,
-    cap_entries_per_app,
 )
 from app.settings import COOKIE_MUTED_APPS, COOKIE_THEME, DEFAULT_THEME, THEMES
 from app.storage.entries_repo import (
@@ -54,7 +53,7 @@ def build_feed_context(db: sqlite3.Connection, request: Request) -> FeedContext:
     _, muted = _request_theme_and_muted(request)
     visible = visible_apps_from_muted(muted)
     apps = apps_by_slug()
-    entries = cap_entries_per_app(list_entries(db, app_slugs=visible), apps)
+    entries = list_entries(db, app_slugs=visible)
     return FeedContext(
         entries=build_feed_views(entries, apps),
         has_sync_data=count_entries(db) > 0,

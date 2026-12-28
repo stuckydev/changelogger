@@ -1,14 +1,21 @@
 from __future__ import annotations
 
+import asyncio
+import logging
 import re
+from dataclasses import replace
 
 import feedparser
 from bs4 import BeautifulSoup
 
+from app.catalog.apps import AppConfig
+from app.ingestion.errors import FetchError
+from app.ingestion.fetcher import fetch_text
 from app.ingestion.normalize import is_noise_line
 from app.models.changelog import ParsedEntry
-from app.settings import ENTRIES_PER_APP
 from app.utils.date_utils import parse_datetime_or_now
+
+logger = logging.getLogger(__name__)
 
 _RELEASE_TITLE_RE = re.compile(r"\brelease\b", re.I)
 _DOWNLOAD_NOISE_RE = re.compile(
@@ -18,7 +25,25 @@ _DOWNLOAD_NOISE_RE = re.compile(
 )
 
 
-def parse_cachyos_rss(content: str, *, limit: int = ENTRIES_PER_APP) -> list[ParsedEntry]:
+async def parse(app: AppConfig) -> list[ParsedEntry]:
+    entries = parse_cachyos_rss(await fetch_text(app.source_url))
+    htmls = await asyncio.gather(*[_article_html(app.slug, entry) for entry in entries])
+    results: list[ParsedEntry] = []
+    for entry, html in zip(entries, htmls, strict=True):
+        lines = highlights_from_cachyos_html(html) if html else []
+        results.append(replace(entry, highlights=lines) if lines else entry)
+    return results
+
+
+async def _article_html(slug: str, entry: ParsedEntry) -> str:
+    try:
+        return await fetch_text(entry.source_url)
+    except FetchError:
+        logger.warning("CachyOS blog fetch failed for %s (%s)", slug, entry.source_url)
+        return ""
+
+
+def parse_cachyos_rss(content: str) -> list[ParsedEntry]:
     feed = feedparser.parse(content)
     items = sorted(
         feed.entries,
@@ -41,8 +66,6 @@ def parse_cachyos_rss(content: str, *, limit: int = ENTRIES_PER_APP) -> list[Par
                 published_at=parse_datetime_or_now(item.get("published") or item.get("updated")),
             )
         )
-        if len(results) >= limit:
-            break
     return results
 
 

@@ -7,57 +7,15 @@ import sqlite3
 from app.catalog.apps import AppConfig, load_apps
 from app.ingestion.errors import FetchError
 from app.ingestion.pipeline import parse_recent
-from app.models.changelog import ParsedEntry, highlights_to_json, make_entry_id
-from app.storage.entries_repo import dump_datetime, save_last_new_entries_count
-from app.utils.date_utils import now_utc_naive
+from app.models.changelog import ParsedEntry
+from app.storage.entries_repo import (
+    prune_removed_apps,
+    record_sync_status,
+    replace_recent,
+    save_last_new_entries_count,
+)
 
 logger = logging.getLogger(__name__)
-
-
-def replace_recent(db: sqlite3.Connection, app: AppConfig, entries: list[ParsedEntry]) -> int:
-    now = dump_datetime(now_utc_naive())
-    previous_ids = {
-        row[0]
-        for row in db.execute(
-            "SELECT external_id FROM changelog_entries WHERE app_slug = ?",
-            (app.slug,),
-        )
-    }
-    new_count = sum(1 for entry in entries if entry.external_id not in previous_ids)
-
-    db.execute("DELETE FROM changelog_entries WHERE app_slug = ?", (app.slug,))
-    for entry in entries:
-        db.execute(
-            """
-            INSERT INTO changelog_entries (
-                id, app_slug, external_id, title, highlights, source_url, published_at, fetched_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                make_entry_id(app.slug, entry.external_id),
-                app.slug,
-                entry.external_id,
-                entry.title,
-                highlights_to_json(entry.highlights),
-                entry.source_url,
-                dump_datetime(entry.published_at),
-                now,
-            ),
-        )
-    return new_count
-
-
-def record_sync_status(db: sqlite3.Connection, app_slug: str, error: str | None) -> None:
-    db.execute(
-        """
-        INSERT INTO app_sync_status (app_slug, last_sync_at, last_error)
-        VALUES (?, ?, ?)
-        ON CONFLICT(app_slug) DO UPDATE SET
-            last_sync_at = excluded.last_sync_at,
-            last_error = excluded.last_error
-        """,
-        (app_slug, dump_datetime(now_utc_naive()), error),
-    )
 
 
 def _persist_app_sync(
@@ -71,7 +29,7 @@ def _persist_app_sync(
         return str(outcome), 0
 
     try:
-        new_count = replace_recent(db, app, outcome)
+        new_count = replace_recent(db, app.slug, outcome)
         record_sync_status(db, app.slug, None)
         db.commit()
         logger.info("Synced %s: %s", app.slug, outcome[0].title)
@@ -93,15 +51,6 @@ async def _fetch_entries(app: AppConfig) -> tuple[AppConfig, list[ParsedEntry] |
     except Exception as exc:
         logger.exception("Sync failed for %s: %s", app.slug, exc)
         return app, FetchError(str(exc))
-
-
-def prune_removed_apps(db: sqlite3.Connection, known_slugs: set[str]) -> None:
-    if not known_slugs:
-        return
-    placeholders = ",".join("?" * len(known_slugs))
-    params = tuple(known_slugs)
-    db.execute(f"DELETE FROM changelog_entries WHERE app_slug NOT IN ({placeholders})", params)
-    db.execute(f"DELETE FROM app_sync_status WHERE app_slug NOT IN ({placeholders})", params)
 
 
 async def sync_all(db: sqlite3.Connection) -> dict[str, str | None]:
