@@ -22,8 +22,6 @@ docker compose up --build
 
 Open http://127.0.0.1:47173
 
-Local Windows: `start_app.bat`. Windows has no IANA zone database; install `tzdata` (`pip install tzdata`) if `zoneinfo` cannot load Europe/Zurich.
-
 ## Configuration
 
 Apps are defined in `config/apps.yaml`:
