@@ -13,14 +13,14 @@ NOISE_RE = re.compile(
 )
 
 
-def clean_bullet(text: str) -> str:
+def clean_bullet(text: str, *, max_chars: int = HIGHLIGHT_MAX_CHARS) -> str:
     cleaned = re.sub(r"\[\[[!#\w-]+\]\]", "", text)
     cleaned = strip_inline_markdown(cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned.strip(" -•\t"))
     if not cleaned:
         return ""
-    if len(cleaned) > HIGHLIGHT_MAX_CHARS:
-        cleaned = cleaned[: HIGHLIGHT_MAX_CHARS - 1].rsplit(" ", 1)[0] + "…"
+    if len(cleaned) > max_chars:
+        cleaned = cleaned[: max_chars - 1].rsplit(" ", 1)[0] + "…"
     return cleaned
 
 
@@ -29,14 +29,19 @@ def is_noise_line(text: str) -> bool:
     return not bullet or bool(NOISE_RE.search(bullet))
 
 
-def normalize_highlights(lines: list[str], *, limit: int = HIGHLIGHT_LIMIT) -> list[str]:
+def normalize_highlights(
+    lines: list[str],
+    *,
+    limit: int = HIGHLIGHT_LIMIT,
+    max_chars: int = HIGHLIGHT_MAX_CHARS,
+) -> list[str]:
     result: list[str] = []
     seen: set[str] = set()
 
     for line in lines:
         if is_noise_line(line):
             continue
-        bullet = clean_bullet(line)
+        bullet = clean_bullet(line, max_chars=max_chars)
         key = bullet.lower()
         if key in seen:
             continue
@@ -48,8 +53,17 @@ def normalize_highlights(lines: list[str], *, limit: int = HIGHLIGHT_LIMIT) -> l
     return result
 
 
-def finalize_entry(entry: ParsedEntry, *, highlight_limit: int | None = None) -> ParsedEntry:
-    highlights = normalize_highlights(entry.highlights, limit=highlight_limit or HIGHLIGHT_LIMIT)
+def finalize_entry(
+    entry: ParsedEntry,
+    *,
+    highlight_limit: int | None = None,
+    highlight_max_chars: int | None = None,
+) -> ParsedEntry:
+    highlights = normalize_highlights(
+        entry.highlights,
+        limit=highlight_limit or HIGHLIGHT_LIMIT,
+        max_chars=highlight_max_chars or HIGHLIGHT_MAX_CHARS,
+    )
     return ParsedEntry(
         external_id=entry.external_id,
         title=strip_inline_markdown(entry.title).strip() or "Latest update",

@@ -15,7 +15,7 @@ from app.presentation.routes import api, health, pages
 from app.settings import STATIC_DIR
 from app.storage.db import connect
 from app.storage.schema import init_schema
-from app.utils.date_utils import seconds_until_next_hour
+from app.utils.date_utils import seconds_until_next_sync
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +38,7 @@ async def _sync_once(label: str) -> None:
 
 async def _run_sync_loop() -> None:
     while True:
-        await asyncio.sleep(seconds_until_next_hour())
+        await asyncio.sleep(seconds_until_next_sync())
         await _sync_once("Background sync")
 
 

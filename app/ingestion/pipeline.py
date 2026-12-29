@@ -7,6 +7,7 @@ from app.ingestion.errors import FetchError
 from app.ingestion.normalize import finalize_entry
 from app.ingestion.parsers import cachyos_blog, cursor_html, github_releases, mtgarena_notes, rss, todoist_html
 from app.models.changelog import ParsedEntry, pick_recent
+from app.settings import POWERTOYS_HIGHLIGHT_MAX_CHARS
 
 
 async def parse_recent(app: AppConfig) -> list[ParsedEntry]:
@@ -15,7 +16,15 @@ async def parse_recent(app: AppConfig) -> list[ParsedEntry]:
     except ValueError as exc:
         raise FetchError(str(exc)) from exc
 
-    entries = [finalize_entry(entry, highlight_limit=app.highlight_limit) for entry in entries]
+    max_chars = POWERTOYS_HIGHLIGHT_MAX_CHARS if app.slug == "powertoys" else None
+    entries = [
+        finalize_entry(
+            entry,
+            highlight_limit=app.highlight_limit,
+            highlight_max_chars=max_chars,
+        )
+        for entry in entries
+    ]
     entries = pick_recent(entries, limit=app.entries_limit)
     if not entries:
         raise FetchError("No changelog entry found in source")
