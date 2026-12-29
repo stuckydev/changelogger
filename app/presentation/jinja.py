@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
-from app.settings import APP_PREFIX, STATIC_DIR, TEMPLATES_DIR
+from app.settings import STATIC_DIR, TEMPLATES_DIR
 from app.utils.date_utils import format_sync_time
 from app.presentation.view_models import (
     days_since,
@@ -63,13 +63,11 @@ templates.env.filters["update_freshness"] = update_freshness
 
 
 def render_page(request, template_name: str, context: dict):
-    context.setdefault("app_prefix", APP_PREFIX)
     context.setdefault("static_asset_version", static_asset_version())
     context.setdefault("inline_app_styles", inline_app_styles())
     return templates.TemplateResponse(request, template_name, context)
 
 
 def render_template(template_name: str, context: dict) -> str:
-    context.setdefault("app_prefix", APP_PREFIX)
     context.setdefault("static_asset_version", static_asset_version())
     return templates.get_template(template_name).render(context)

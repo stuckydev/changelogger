@@ -36,7 +36,6 @@ class FeedContext:
 class SidebarContext:
     apps: list[AppConfig]
     muted_apps: list[str]
-    theme: str
     last_sync: datetime | None
     app_last_updates: dict[str, datetime]
     sync_errors: dict[str, str]

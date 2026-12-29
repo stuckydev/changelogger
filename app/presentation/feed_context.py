@@ -11,7 +11,7 @@ from app.presentation.view_models import (
     SidebarContext,
     build_feed_views,
 )
-from app.settings import COOKIE_MUTED_APPS, COOKIE_THEME, DEFAULT_THEME, THEMES
+from app.settings import COOKIE_MUTED_APPS
 from app.storage.entries_repo import (
     count_entries,
     get_last_new_entries_count,
@@ -23,25 +23,16 @@ from app.storage.entries_repo import (
 from app.user_prefs.cookies import parse_muted_apps, visible_apps_from_muted
 
 
-def theme_from_cookie(raw: str | None) -> str:
-    if raw in THEMES:
-        return raw
-    return DEFAULT_THEME
-
-
-def _request_theme_and_muted(request: Request) -> tuple[str, list[str]]:
-    muted = parse_muted_apps(request.cookies.get(COOKIE_MUTED_APPS))
-    theme = theme_from_cookie(request.cookies.get(COOKIE_THEME))
-    return theme, muted
+def _request_muted(request: Request) -> list[str]:
+    return parse_muted_apps(request.cookies.get(COOKIE_MUTED_APPS))
 
 
 def build_sidebar_context(db: sqlite3.Connection, request: Request) -> SidebarContext:
-    theme, muted = _request_theme_and_muted(request)
+    muted = _request_muted(request)
     app_last_updates = latest_published_per_app(db)
     return SidebarContext(
         apps=list(apps_sorted_by_last_update(app_last_updates)),
         muted_apps=muted,
-        theme=theme,
         last_sync=latest_sync(db),
         last_new_entries_count=get_last_new_entries_count(db),
         app_last_updates=app_last_updates,
@@ -50,7 +41,7 @@ def build_sidebar_context(db: sqlite3.Connection, request: Request) -> SidebarCo
 
 
 def build_feed_context(db: sqlite3.Connection, request: Request) -> FeedContext:
-    _, muted = _request_theme_and_muted(request)
+    muted = _request_muted(request)
     visible = visible_apps_from_muted(muted)
     apps = apps_by_slug()
     entries = list_entries(db, app_slugs=visible)
