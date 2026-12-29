@@ -4,7 +4,6 @@
   const filterList = document.getElementById("app-filter-list");
   const feedRoot = document.getElementById("feed-root");
   const sidebarSyncStatus = document.getElementById("sidebar-sync-status");
-  const themeToggle = document.getElementById("theme-toggle");
   const sidebar = document.getElementById("app-sidebar");
   const sidebarToggle = document.getElementById("sidebar-toggle");
   const sidebarClose = document.getElementById("sidebar-close");
@@ -23,16 +22,11 @@
     );
   }
 
-  function readTheme() {
-    return document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  }
-
-  function savePreferences(mutedApps, theme) {
-    const payload = { muted_apps: mutedApps, theme: theme || null };
+  function savePreferences(mutedApps) {
     return fetch("/api/preferences", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ muted_apps: mutedApps }),
     }).then((response) => {
       if (!response.ok) {
         throw new Error("Einstellungen konnten nicht gespeichert werden.");
@@ -84,7 +78,7 @@
   }
 
   function persistMutedApps(mutedApps) {
-    return savePreferences(mutedApps, readTheme())
+    return savePreferences(mutedApps)
       .then(() => Promise.all([refreshFeed(), refreshSidebar()]))
       .catch((error) => {
         console.error(error);
@@ -267,14 +261,6 @@
     }
   }
 
-  const THEME_COLORS = { dark: "#06080f", light: "#eef1f8" };
-
-  function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    const meta = document.getElementById("meta-theme-color");
-    if (meta) meta.content = THEME_COLORS[theme] || THEME_COLORS.dark;
-  }
-
   if (sidebarToggle) {
     sidebarToggle.addEventListener("click", toggleSidebar);
   }
@@ -346,16 +332,6 @@
     event.preventDefault();
     toggleAppFilter(focusArea.dataset.appSlug);
   });
-
-  if (themeToggle) {
-    themeToggle.addEventListener("click", () => {
-      const nextTheme = readTheme() === "dark" ? "light" : "dark";
-      applyTheme(nextTheme);
-      savePreferences(readMutedFromDom(), nextTheme).catch((error) => {
-        console.error(error);
-      });
-    });
-  }
 
   let stickyMonthTicking = false;
   function scheduleStickyMonthUpdate() {

@@ -26,7 +26,7 @@
 /* ── Design tokens ── */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 
   --radius-sm: 10px;
@@ -52,33 +52,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-}
 
-html[data-theme="light"] {
-  --bg: #eef1f8;
-  --bg-glow-1: rgba(99, 102, 241, 0.14);
-  --bg-glow-2: rgba(14, 165, 233, 0.12);
-  --surface: #ffffff;
-  --surface-2: #f5f7fc;
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.17);
-  --text: #0e1526;
-  --text-2: #3b475e;
-  --muted: #64748b;
-  --accent: #4f46e5;
-  --accent-soft: rgba(79, 70, 229, 0.1);
-  --brand-grad: linear-gradient(135deg, #4f46e5 0%, #0891b2 100%);
-  --on-brand: #ffffff;
-  --backdrop: rgba(15, 23, 42, 0.42);
-  --update-fresh: #15803d;
-  --update-aging: #c2570c;
-  --update-stale: #cf2d2d;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 16px -8px rgba(15, 23, 42, 0.08);
-  --shadow-pop: 0 4px 12px -4px rgba(15, 23, 42, 0.1), 0 18px 44px -16px rgba(15, 23, 42, 0.22);
-  --shadow-sidebar: 8px 0 40px rgba(15, 23, 42, 0.22);
-}
-
-html[data-theme="dark"] {
   --bg: #06080f;
   --bg-glow-1: rgba(99, 102, 241, 0.17);
   --bg-glow-2: rgba(34, 211, 238, 0.09);

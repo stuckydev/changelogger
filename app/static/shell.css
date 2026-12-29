@@ -18,7 +18,6 @@ body {
   color: var(--text);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 /* Ambient gradient glows behind everything */
@@ -77,14 +76,6 @@ a {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-
-.brand-tagline {
-  margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  color: var(--muted);
 }
 
 /* ── Topbar (mobile only) ── */
@@ -322,13 +313,6 @@ a {
   outline-offset: 3px;
 }
 
-.app-sidebar__brand-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
 .sidebar-close {
   display: flex;
   align-items: center;
@@ -382,10 +366,6 @@ a {
 
 .app-sidebar__footer {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   margin-top: var(--space-3);
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
@@ -416,43 +396,6 @@ a {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.sidebar-theme-toggle {
-  flex-shrink: 0;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease, transform 0.2s var(--ease-out);
-}
-
-.sidebar-theme-toggle svg {
-  width: 0.95rem;
-  height: 0.95rem;
-}
-
-.sidebar-theme-toggle:hover {
-  color: var(--text);
-  border-color: var(--border-strong);
-  background: color-mix(in srgb, var(--muted) 10%, transparent);
-  transform: rotate(15deg);
-}
-
-.sidebar-theme-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-html[data-theme="dark"] .theme-icon--light,
-html[data-theme="light"] .theme-icon--dark {
-  display: none;
 }
 
 /* ── App filter list ── */
