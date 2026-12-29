@@ -5,4 +5,3 @@ httpx>=0.29.0,<1
 feedparser>=6.0.14,<7
 beautifulsoup4>=4.15.0,<5
 pyyaml>=6.0.5,<7
-tzdata>=2026.6

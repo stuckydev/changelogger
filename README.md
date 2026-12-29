@@ -14,20 +14,15 @@ A lightweight web app that aggregates public changelogs for selected software an
 
 ## Quick start
 
-```bat
-start_app.bat
-```
-
-Or manually:
+Supported path is Docker:
 
 ```bash
-python -m venv .venv
-.venv\Scripts\activate   # Linux/macOS: source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 47173
+docker compose up --build
 ```
 
 Open http://127.0.0.1:47173
+
+Local Windows: `start_app.bat`. Windows has no IANA zone database; install `tzdata` (`pip install tzdata`) if `zoneinfo` cannot load Europe/Zurich.
 
 ## Configuration
 

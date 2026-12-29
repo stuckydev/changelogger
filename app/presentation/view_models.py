@@ -19,7 +19,6 @@ class FeedEntryView:
     app_logo_src: str
     title: str
     title_html: Markup
-    highlights: list[str]
     highlights_html: list[Markup]
     source_url: str
     published_at: datetime
@@ -130,7 +129,6 @@ def build_feed_views(
                 app_logo_src=app.logo_src,
                 title=entry.title,
                 title_html=highlight_terms(entry.title, app.highlight_terms),
-                highlights=entry.highlights,
                 highlights_html=[
                     highlight_terms(item, app.highlight_terms) for item in entry.highlights
                 ],
