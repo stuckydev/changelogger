@@ -50,7 +50,15 @@ def format_sync_time(value: datetime) -> str:
     return utc_naive_to_display(value).strftime("%d.%m.%Y %H:%M")
 
 
-def seconds_until_next_hour() -> float:
-    now = now_display()
-    next_hour = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-    return (next_hour - now).total_seconds()
+SYNC_INTERVAL_HOURS = 4
+
+
+def seconds_until_next_sync(now: datetime | None = None) -> float:
+    current = now or now_display()
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=DISPLAY_TZ)
+    block_hour = (current.hour // SYNC_INTERVAL_HOURS) * SYNC_INTERVAL_HOURS
+    next_sync = current.replace(
+        hour=block_hour, minute=0, second=0, microsecond=0
+    ) + timedelta(hours=SYNC_INTERVAL_HOURS)
+    return (next_sync - current).total_seconds()

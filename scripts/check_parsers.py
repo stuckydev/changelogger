@@ -5,8 +5,9 @@ from __future__ import annotations
 import asyncio
 import sys
 import tempfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -20,8 +21,10 @@ from app.ingestion.parsers.cursor_html import parse_cursor_html
 from app.ingestion.parsers.github_releases import (
     draft_from_release,
     extract_body_lines,
+    extract_powertoys_summary,
     is_github_noise,
     parse_github_releases,
+    powertoys_entry_from_draft,
 )
 from app.ingestion.parsers.mtgarena_notes import parse_mtgarena_notes
 from app.ingestion.parsers.rss import parse_rss
@@ -30,6 +33,8 @@ from app.ingestion.pipeline import parse_recent
 from app.models.changelog import ParsedEntry, StoredEntry, pick_recent
 from app.presentation.highlight import highlight_terms
 from app.presentation.view_models import build_feed_views
+from app.settings import POWERTOYS_HIGHLIGHT_MAX_CHARS
+from app.utils.date_utils import DISPLAY_TZ, seconds_until_next_sync
 import app.storage.db as storage_db
 from app.storage.entries_repo import count_entries, list_entries, replace_recent
 from app.storage.schema import init_schema
@@ -163,6 +168,58 @@ CACHYOS_RSS = """<?xml version="1.0"?>
 </rss>
 """
 
+POWERTOYS_HOTFIX = """
+This hotfix release resolves Mouse Without Borders crashes, localized service-account detection, and NTFS junction IPC failures, and disables PowerDisplay refresh-rate control by default. See the [v0.103.3551 release notes](https://github.com/microsoft/PowerToys/releases/tag/v0.103.3551) for the full list of changes in PowerToys v0.103.
+
+## Installer Hashes
+
+| Description | Filename | sha256 hash |
+| --- | --- | --- |
+| Per user - x64 | PowerToysUserSetup-0.103.3622.0-x64.exe | `F401C5FBE76AD0CAE0245748773B60F38C0018B258909E068B7BAE5064AFE3D8` |
+
+## Highlights
+
+### Mouse Without Borders
+
+- Fixes unhandled COMException crashes in InputInjector during startup.
+"""
+
+POWERTOYS_MAJOR = """
+Hero image of what's new in version 0.103
+
+## Installer Hashes
+
+| Description | Filename | sha256 hash |
+| --- | --- | --- |
+| Per user - x64 | PowerToysUserSetup-0.103.3551.0-x64.exe | FA51B2C2760458A2D699C0D80DD3D5024368986C26CDCB00981717F14DED8C60 |
+
+[ptUserX64]: https://github.com/microsoft/PowerToys/releases/download/v0.103.3551/PowerToysUserSetup-0.103.3551.0-x64.exe
+
+##
+#### Highlights
+
+For 0.103, we've been heads down on **making PowerToys faster** and **fixing crashes and hangs**, and we updated a lot of our infrastructure along the way. Most of this work happens under the hood, but you should feel it: PowerToys now does less work at startup and runs more reliably day to day.
+
+**⚠️ Important**
+
+- **Microsoft Store users:** If you installed PowerToys through the Microsoft Store, the 0.103 update might not show up yet.
+"""
+
+POWERTOYS_NO_SUMMARY = """
+## Installer Hashes
+
+| Description | Filename | sha256 hash |
+| --- | --- | --- |
+| Per user - x64 | setup.exe | abc |
+
+## Highlights
+
+### Command Palette
+
+- Fixed a crash on startup when loading settings.
+- Fixed a bug where dock label settings were not persisted.
+"""
+
 CACHYOS_HTML = """
 <html><body>
 <article>
@@ -247,6 +304,72 @@ def _check_github() -> None:
             "body": "- Release candidate only\n",
         }
     ) is None
+
+
+def _check_powertoys() -> None:
+    hotfix = extract_powertoys_summary(POWERTOYS_HOTFIX)
+    assert hotfix is not None
+    assert hotfix.startswith("This hotfix release resolves Mouse Without Borders crashes")
+    assert "COMException" not in hotfix
+    major = extract_powertoys_summary(POWERTOYS_MAJOR)
+    assert major is not None
+    assert major.startswith("For 0.103, we've been heads down")
+    assert "Microsoft Store users" not in major
+    assert extract_powertoys_summary(POWERTOYS_NO_SUMMARY) is None
+
+    hotfix_draft = draft_from_release(
+        {
+            "id": 10,
+            "tag_name": "v0.103.3622",
+            "name": "Release v0.103.3622.0",
+            "prerelease": False,
+            "draft": False,
+            "html_url": "https://github.com/microsoft/PowerToys/releases/tag/v0.103.3622",
+            "published_at": "2026-12-29T08:26:51Z",
+            "body": POWERTOYS_HOTFIX,
+        }
+    )
+    assert hotfix_draft is not None
+    hotfix_entry = finalize_entry(
+        powertoys_entry_from_draft(hotfix_draft),
+        highlight_max_chars=POWERTOYS_HIGHLIGHT_MAX_CHARS,
+    )
+    assert hotfix_entry.highlights == [
+        "This hotfix release resolves Mouse Without Borders crashes, localized service-account detection, and NTFS junction IPC failures, and disables PowerDisplay refresh-rate control by default. See the v0.103.3551 release notes for the full list of changes in PowerToys v0.103."
+    ]
+
+    fallback_draft = draft_from_release(
+        {
+            "id": 11,
+            "tag_name": "v0.0.1",
+            "name": "Release v0.0.1",
+            "prerelease": False,
+            "draft": False,
+            "html_url": "https://github.com/microsoft/PowerToys/releases/tag/v0.0.1",
+            "published_at": "2026-01-01T00:00:00Z",
+            "body": POWERTOYS_NO_SUMMARY,
+        }
+    )
+    assert fallback_draft is not None
+    fallback_entry = powertoys_entry_from_draft(fallback_draft)
+    assert fallback_entry.highlights == [
+        "Fixed a crash on startup when loading settings.",
+        "Fixed a bug where dock label settings were not persisted.",
+    ]
+
+    generic = parse_github_releases([hotfix_draft])
+    assert "Fixes unhandled COMException crashes in InputInjector during startup." in generic[0].highlights
+
+
+def _check_sync_schedule() -> None:
+    zurich = ZoneInfo("Europe/Zurich")
+    evening = datetime(2026, 12, 29, 18, 8, tzinfo=zurich)
+    assert seconds_until_next_sync(evening) == timedelta(hours=1, minutes=52).total_seconds()
+    on_block = datetime(2026, 12, 29, 20, 0, tzinfo=zurich)
+    assert seconds_until_next_sync(on_block) == timedelta(hours=4).total_seconds()
+    late = datetime(2026, 12, 29, 23, 30, tzinfo=zurich)
+    assert seconds_until_next_sync(late) == timedelta(minutes=30).total_seconds()
+    assert DISPLAY_TZ.key == "Europe/Zurich"
 
 
 def _check_rss() -> None:
@@ -512,6 +635,8 @@ def _check_catalog() -> None:
 
 def main() -> None:
     _check_github()
+    _check_powertoys()
+    _check_sync_schedule()
     _check_rss()
     _check_zendesk()
     _check_cursor()

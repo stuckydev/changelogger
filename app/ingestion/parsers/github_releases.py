@@ -16,7 +16,11 @@ from app.utils.date_utils import parse_datetime, parse_datetime_or_now
 _RC_RE = re.compile(r"(?:^|[-._\s])rc\d*(?:$|[-._\s])", re.I)
 _MD_BULLET_RE = re.compile(r"^[-*+]\s+(.+)$")
 _MD_HEADING_RE = re.compile(r"^#{1,3}\s+(.*)$")
+_MD_ANY_HEADING_RE = re.compile(r"^#{1,6}\s*(.*)$")
+_MD_REF_RE = re.compile(r"^\[[^\]]+\]:\s+\S+")
 _IMAGE_ONLY_RE = re.compile(r"^!\[[^\]]*\]\([^)]+\)$")
+_HTML_IMAGE_RE = re.compile(r"^<img\b", re.I)
+_POWERTOYS_SKIP_HEADINGS = frozenset({"", "highlights", "installer hashes"})
 _GITHUB_NOISE_RE = re.compile(
     r"(update sponsors readme|chore:\s*update sponsors|github-actions\[bot\]|"
     r"please watch it on youtube|see the announcement on x|"
@@ -50,6 +54,8 @@ async def parse(app: AppConfig) -> list[ParsedEntry]:
         raise ValueError(f"App '{app.slug}': github_releases requires github_repo")
     releases = await fetch_github_releases(repo)
     drafts = [draft for release in releases if (draft := draft_from_release(release))]
+    if app.slug == "powertoys":
+        return [powertoys_entry_from_draft(draft) for draft in drafts]
     return parse_github_releases(drafts)
 
 
@@ -112,6 +118,82 @@ def entry_from_draft(draft: GitHubReleaseDraft) -> ParsedEntry:
         highlights=highlights,
         source_url=draft.html_url,
         published_at=draft.published_at,
+    )
+
+
+def powertoys_entry_from_draft(draft: GitHubReleaseDraft) -> ParsedEntry:
+    summary = extract_powertoys_summary(draft.body)
+    if summary:
+        return ParsedEntry(
+            external_id=draft.external_id,
+            title=draft.title,
+            highlights=[summary],
+            source_url=draft.html_url,
+            published_at=draft.published_at,
+        )
+    return entry_from_draft(draft)
+
+
+def extract_powertoys_summary(body: str) -> str | None:
+    if not body.strip():
+        return None
+    if "<p" in body.lower() and "<li" not in body.lower():
+        soup = BeautifulSoup(body, "html.parser")
+        for paragraph in soup.find_all("p"):
+            text = paragraph.get_text(" ", strip=True)
+            if _is_powertoys_summary(text):
+                return text
+        return None
+
+    parts: list[str] = []
+
+    def take() -> str | None:
+        if not parts:
+            return None
+        text = " ".join(parts).strip()
+        parts.clear()
+        return text if _is_powertoys_summary(text) else None
+
+    for raw in body.replace("\r\n", "\n").splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            found = take()
+            if found:
+                return found
+            continue
+        heading = _MD_ANY_HEADING_RE.match(stripped)
+        if heading:
+            found = take()
+            if found:
+                return found
+            if heading.group(1).strip().lower() in _POWERTOYS_SKIP_HEADINGS:
+                continue
+            return None
+        if (
+            _MD_REF_RE.match(stripped)
+            or stripped.startswith("|")
+            or _IMAGE_ONLY_RE.match(stripped)
+            or _HTML_IMAGE_RE.match(stripped)
+            or stripped.lower().startswith("hero image")
+            or stripped in {"---", "***"}
+        ):
+            found = take()
+            if found:
+                return found
+            continue
+        if _MD_BULLET_RE.match(stripped):
+            found = take()
+            return found
+        parts.append(stripped)
+    return take()
+
+
+def _is_powertoys_summary(text: str) -> bool:
+    cleaned = text.strip()
+    return (
+        len(cleaned) >= 24
+        and not cleaned.lower().startswith("hero image")
+        and not is_github_noise(cleaned)
     )
 
 
