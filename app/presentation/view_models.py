@@ -21,6 +21,7 @@ class FeedEntryView:
     title_html: Markup
     highlights_html: list[Markup]
     source_url: str
+    jump_label: str
     published_at: datetime
     published_label: str
 
@@ -133,6 +134,7 @@ def build_feed_views(
                     highlight_terms(item, app.highlight_terms) for item in entry.highlights
                 ],
                 source_url=entry.source_url,
+                jump_label=app.jump_label,
                 published_at=entry.published_at,
                 published_label=format_date(entry.published_at),
             )

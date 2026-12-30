@@ -46,6 +46,7 @@ class AppConfig:
     highlight_limit: int = HIGHLIGHT_LIMIT
     highlight_terms: tuple[str, ...] = ()
     entries_limit: int = ENTRIES_PER_APP
+    jump_label: str = "Zum Changelog"
 
     @property
     def display_name(self) -> str:
@@ -111,6 +112,7 @@ def load_apps() -> tuple[AppConfig, ...]:
                 highlight_limit=int(item.get("highlight_limit", HIGHLIGHT_LIMIT)),
                 highlight_terms=tuple(str(term) for term in terms),
                 entries_limit=entries_limit,
+                jump_label=str(item.get("jump_label") or "Zum Changelog"),
             )
         )
     return tuple(apps)
