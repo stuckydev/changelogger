@@ -12,6 +12,7 @@ from app.ingestion.parsers import (
     github_releases,
     mtgarena_notes,
     rss,
+    steam_charts,
     todoist_html,
 )
 from app.models.changelog import ParsedEntry, pick_recent
@@ -56,5 +57,7 @@ async def _parse_source(app: AppConfig) -> list[ParsedEntry]:
             return await cachyos_blog.parse(app)
         case "ai_models":
             return await ai_models.parse(app)
+        case "steam_charts":
+            return await steam_charts.parse(app)
         case _:
             assert_never(parser)
