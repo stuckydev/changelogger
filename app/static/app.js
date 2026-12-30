@@ -1,6 +1,4 @@
 (function () {
-  const SIDEBAR_POLL_MS = 60_000;
-
   const filterList = document.getElementById("app-filter-list");
   const feedRoot = document.getElementById("feed-root");
   const sidebarSyncStatus = document.getElementById("sidebar-sync-status");
@@ -376,19 +374,4 @@
       window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
     });
   }
-
-  window.setInterval(() => {
-    if (document.visibilityState === "visible") {
-      refreshSidebar();
-      refreshFeed();
-    }
-  }, SIDEBAR_POLL_MS);
-
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") {
-      refreshSidebar();
-      refreshFeed();
-    }
-  });
-
 })();
