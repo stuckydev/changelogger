@@ -26,6 +26,7 @@ ParserType = Literal[
     "cursor_html",
     "mtgarena_notes",
     "cachyos_blog",
+    "ai_models",
 ]
 
 _PARSER_NAMES: frozenset[str] = frozenset(get_args(ParserType))

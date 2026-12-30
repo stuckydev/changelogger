@@ -1,5 +1,5 @@
 # App configuration — add new apps here.
-# parser: rss | todoist_html | github_releases | cursor_html | mtgarena_notes | cachyos_blog
+# parser: rss | todoist_html | github_releases | cursor_html | mtgarena_notes | cachyos_blog | ai_models
 # github_releases: set github_repo (releases page URL is derived automatically)
 # highlight_limit / highlight_terms / entries_limit: optional per-app policy
 # logo_url: optional, defaults to /static/logos/{slug}.{png,ico,...}
@@ -69,3 +69,10 @@ apps:
     category: utilities
     source_url: https://cachyos.org/rss.xml
     parser: cachyos_blog
+
+  - slug: ai-models
+    name: AI Models
+    category: saas
+    source_url: https://openai.com/news/rss.xml
+    parser: ai_models
+    entries_limit: 8

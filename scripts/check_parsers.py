@@ -14,7 +14,13 @@ sys.path.insert(0, str(ROOT))
 
 from app.catalog.apps import AppConfig, load_apps
 from app.ingestion.normalize import finalize_entry, is_noise_line, normalize_highlights
-from app.ingestion.parsers import cachyos_blog
+from app.ingestion.parsers import ai_models, cachyos_blog
+from app.ingestion.parsers.ai_models import (
+    is_model_launch,
+    parse_anthropic_models,
+    parse_deepseek_changelog,
+    parse_rss_models,
+)
 from app.ingestion.parsers import rss as rss_parser
 from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
 from app.ingestion.parsers.cursor_html import parse_cursor_html
@@ -603,6 +609,127 @@ def _check_storage() -> None:
             db.close()
 
 
+AI_MODELS_RSS = """<?xml version="1.0"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>Introducing GPT-6.2 Cyber</title>
+      <link>https://openai.com/index/introducing-gpt-6-2-cyber</link>
+      <guid>gpt-6-2-cyber</guid>
+      <pubDate>Mon, 21 Dec 2026 00:00:00 GMT</pubDate>
+      <description>Meet GPT-6.2 Cyber, OpenAI's newest cybersecurity model.</description>
+    </item>
+    <item>
+      <title>Introducing ChatGPT for Sales</title>
+      <link>https://openai.com/index/chatgpt-sales</link>
+      <guid>chatgpt-sales</guid>
+      <pubDate>Tue, 17 Nov 2026 17:45:00 GMT</pubDate>
+      <description>A sales product, not a model.</description>
+    </item>
+    <item>
+      <title>GPT-Ada helps physicists make progress</title>
+      <link>https://openai.com/index/gpt-ada-physics</link>
+      <guid>gpt-ada</guid>
+      <pubDate>Mon, 21 Dec 2026 06:00:00 GMT</pubDate>
+      <description>Customer story.</description>
+    </item>
+  </channel>
+</rss>
+"""
+
+ANTHROPIC_HTML = """
+<html><body>
+<ul>
+  <li data-listing-row="1">
+    <a href="/claude-opus-5-6-and-sonnet-5-6"><h3>Introducing Claude Opus 5.6 and Claude Sonnet 5.6</h3></a>
+    <p>More intelligent models for coding, analysis, and visual work.</p>
+    <time>Dec 21, 2026</time>
+  </li>
+  <li data-listing-row="2">
+    <a href="/redeploying-fable-5"><h3>Redeploying Fable 5</h3></a>
+    <p>Availability note.</p>
+    <time>Jul 1, 2026</time>
+  </li>
+</ul>
+</body></html>
+"""
+
+DEEPSEEK_MD = """# Change Log
+
+## Date: 2026-12-25
+
+### Search API now supports image search
+
+The Search API now supports image search.
+
+## Date: 2026-12-14
+
+### DeepSeek-V4.1-Flash-1214 Update
+
+DeepSeek V4.1 Flash has been updated to DeepSeek-V4.1-Flash-1214.
+"""
+
+
+def _check_ai_models() -> None:
+    rss_entries = parse_rss_models(AI_MODELS_RSS, provider="OpenAI")
+    assert [entry.title for entry in rss_entries] == ["GPT-6.2 Cyber"]
+    assert rss_entries[0].highlights == [
+        "OpenAI: Meet GPT-6.2 Cyber, OpenAI's newest cybersecurity model."
+    ]
+    assert is_model_launch("Introducing ChatGPT for Sales", provider="OpenAI") is False
+    assert is_model_launch("GPT-6 models demonstrate intrinsic protein-design capabilities", provider="OpenAI") is False
+    assert is_model_launch("Mistral Discovery: Frontier AI in the hands of scientists", provider="Mistral") is False
+    assert is_model_launch("Search API now supports image search", provider="DeepSeek") is False
+    assert is_model_launch("DeepSeek-V4.1-Flash-1214 Update", provider="DeepSeek") is True
+
+    anthropic = parse_anthropic_models(
+        ANTHROPIC_HTML, source_url="https://www.anthropic.com/news/models"
+    )
+    assert len(anthropic) == 1
+    assert anthropic[0].title == "Claude Opus 5.6 and Claude Sonnet 5.6"
+    assert anthropic[0].source_url == "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6"
+
+    deepseek = parse_deepseek_changelog(
+        DEEPSEEK_MD, source_url="https://api-docs.deepseek.com/updates.md"
+    )
+    assert len(deepseek) == 1
+    assert deepseek[0].title == "DeepSeek-V4.1-Flash-1214 Update"
+    assert "updated to DeepSeek-V4.1-Flash-1214" in deepseek[0].highlights[0]
+
+    fetched: list[str] = []
+
+    async def _fake_fetch(url: str) -> str:
+        fetched.append(url)
+        if url == "https://openai.com/news/rss.xml":
+            return AI_MODELS_RSS
+        if url == "https://www.anthropic.com/news/models":
+            return ANTHROPIC_HTML
+        if url == "https://api-docs.deepseek.com/updates.md":
+            return DEEPSEEK_MD
+        return "<rss version='2.0'><channel></channel></rss>"
+
+    app = _app(
+        slug="ai-models",
+        name="AI Models",
+        source_url="https://openai.com/news/rss.xml",
+        parser="ai_models",
+        category="saas",
+        entries_limit=8,
+    )
+    original = ai_models.fetch_text
+    ai_models.fetch_text = _fake_fetch
+    try:
+        parsed = asyncio.run(ai_models.parse(app))
+    finally:
+        ai_models.fetch_text = original
+    titles = {entry.title for entry in parsed}
+    assert "GPT-6.2 Cyber" in titles
+    assert "Claude Opus 5.6 and Claude Sonnet 5.6" in titles
+    assert "DeepSeek-V4.1-Flash-1214 Update" in titles
+    assert "ChatGPT for Sales" not in titles
+    assert set(fetched) == {url for _provider, _kind, url in ai_models.SOURCES}
+
+
 def _check_catalog() -> None:
     apps = {app.slug: app for app in load_apps()}
     assert set(apps) == {
@@ -615,6 +742,7 @@ def _check_catalog() -> None:
         "powertoys",
         "omarchy",
         "cachyos",
+        "ai-models",
     }
     assert apps["mtgarena"].parser == "mtgarena_notes"
     assert apps["cursor"].name == "Grok Build"
@@ -631,6 +759,10 @@ def _check_catalog() -> None:
     assert apps["cachyos"].parser == "cachyos_blog"
     assert apps["cachyos"].source_url == "https://cachyos.org/rss.xml"
     assert apps["cachyos"].logo_src.endswith("cachyos.webp")
+    assert apps["ai-models"].parser == "ai_models"
+    assert apps["ai-models"].name == "AI Models"
+    assert apps["ai-models"].entries_limit == 8
+    assert apps["ai-models"].logo_src.endswith("ai-models.webp")
 
 
 def main() -> None:
@@ -642,6 +774,7 @@ def main() -> None:
     _check_cursor()
     _check_todoist()
     _check_cachyos()
+    _check_ai_models()
     _check_finalize_owns_normalize()
     _check_pipeline()
     _check_mtg_view()
