@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 import tempfile
 from datetime import datetime, timedelta
@@ -34,6 +35,7 @@ from app.ingestion.parsers.github_releases import (
 )
 from app.ingestion.parsers.mtgarena_notes import parse_mtgarena_notes
 from app.ingestion.parsers.rss import parse_rss
+from app.ingestion.parsers.steam_charts import parse_steam_charts
 from app.ingestion.parsers.todoist_html import parse_todoist_html
 from app.ingestion.pipeline import parse_recent
 from app.models.changelog import ParsedEntry, StoredEntry, pick_recent
@@ -730,6 +732,115 @@ def _check_ai_models() -> None:
     assert set(fetched) == {url for _provider, _kind, url in ai_models.SOURCES}
 
 
+def _unix(day: datetime) -> int:
+    return int(day.replace(tzinfo=ZoneInfo("UTC")).timestamp())
+
+
+def _chart_row(
+    *,
+    rank: int,
+    appid: int,
+    name: str,
+    last_week_rank: int,
+    released: datetime | None,
+    item_type: int = 0,
+    coming_soon: bool = False,
+) -> dict:
+    release: dict = {}
+    if coming_soon:
+        release["is_coming_soon"] = True
+    elif released is not None:
+        release["steam_release_date"] = _unix(released)
+    return {
+        "rank": rank,
+        "appid": appid,
+        "last_week_rank": last_week_rank,
+        "peak_in_game": 100000,
+        "item": {
+            "type": item_type,
+            "name": name,
+            "appid": appid,
+            "release": release,
+        },
+    }
+
+
+def _check_hitgame() -> None:
+    now = datetime(2026, 12, 30)
+    payload = {
+        "response": {
+            "rollup_date": _unix(datetime(2026, 12, 28)),
+            "ranks": [
+                _chart_row(
+                    rank=1,
+                    appid=730,
+                    name="Counter-Strike 2",
+                    last_week_rank=1,
+                    released=datetime(2012, 8, 21),
+                ),
+                _chart_row(
+                    rank=5,
+                    appid=2694490,
+                    name="Path of Exile 2",
+                    last_week_rank=5,
+                    released=datetime(2026, 12, 11),
+                ),
+                _chart_row(
+                    rank=6,
+                    appid=4262460,
+                    name="ROB RUN",
+                    last_week_rank=6,
+                    released=datetime(2026, 11, 4),
+                ),
+                _chart_row(
+                    rank=8,
+                    appid=5734740,
+                    name="ALL PASSENGERS BUCKLE UP Demo",
+                    last_week_rank=-1,
+                    released=datetime(2026, 12, 11),
+                    item_type=1,
+                ),
+                _chart_row(
+                    rank=9,
+                    appid=1,
+                    name="Weekend Event Spike",
+                    last_week_rank=-1,
+                    released=datetime(2024, 1, 1),
+                ),
+                _chart_row(
+                    rank=10,
+                    appid=2,
+                    name="Unreleased Hit",
+                    last_week_rank=-1,
+                    released=None,
+                    coming_soon=True,
+                ),
+                _chart_row(
+                    rank=11,
+                    appid=3,
+                    name="Launch Week Hit",
+                    last_week_rank=-1,
+                    released=datetime(2026, 12, 27),
+                ),
+            ],
+        }
+    }
+    entries = parse_steam_charts(json.dumps(payload), now=now)
+    assert [entry.title for entry in entries] == [
+        "Path of Exile 2",
+        "ROB RUN",
+        "Launch Week Hit",
+    ]
+    assert entries[0].highlights == ["New popular release"]
+    assert entries[1].highlights == ["Sustained hype"]
+    assert entries[2].highlights == ["New popular release"]
+    assert entries[0].external_id == "2694490"
+    assert entries[0].source_url == "https://store.steampowered.com/app/2694490/"
+    assert entries[0].published_at == datetime(2026, 12, 28)
+    picked = pick_recent(entries, limit=2)
+    assert [entry.title for entry in picked] == ["Path of Exile 2", "ROB RUN"]
+
+
 def _check_catalog() -> None:
     apps = {app.slug: app for app in load_apps()}
     assert set(apps) == {
@@ -738,6 +849,7 @@ def _check_catalog() -> None:
         "cursor",
         "dockhand",
         "mtgarena",
+        "hitgame",
         "winutil",
         "powertoys",
         "omarchy",
@@ -763,6 +875,10 @@ def _check_catalog() -> None:
     assert apps["ai-models"].name == "AI Models"
     assert apps["ai-models"].entries_limit == 8
     assert apps["ai-models"].logo_src.endswith("ai-models.webp")
+    assert apps["hitgame"].name == "Hitgame"
+    assert apps["hitgame"].parser == "steam_charts"
+    assert apps["hitgame"].category == "games"
+    assert apps["hitgame"].source_url == "https://store.steampowered.com/charts/mostplayed"
 
 
 def main() -> None:
@@ -775,6 +891,7 @@ def main() -> None:
     _check_todoist()
     _check_cachyos()
     _check_ai_models()
+    _check_hitgame()
     _check_finalize_owns_normalize()
     _check_pipeline()
     _check_mtg_view()

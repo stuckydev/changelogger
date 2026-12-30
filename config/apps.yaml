@@ -1,5 +1,5 @@
 # App configuration — add new apps here.
-# parser: rss | todoist_html | github_releases | cursor_html | mtgarena_notes | cachyos_blog | ai_models
+# parser: rss | todoist_html | github_releases | cursor_html | mtgarena_notes | cachyos_blog | ai_models | steam_charts
 # github_releases: set github_repo (releases page URL is derived automatically)
 # highlight_limit / highlight_terms / entries_limit: optional per-app policy
 # logo_url: optional, defaults to /static/logos/{slug}.{png,ico,...}
@@ -44,6 +44,12 @@ apps:
       - Draft
       - Sealed
       - Limited
+
+  - slug: hitgame
+    name: Hitgame
+    category: games
+    source_url: https://store.steampowered.com/charts/mostplayed
+    parser: steam_charts
 
   - slug: winutil
     name: WinUtil
