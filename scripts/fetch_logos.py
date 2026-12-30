@@ -68,9 +68,9 @@ SOURCES = {
         "source_note": "CachyOS GitHub organization avatar",
     },
     "hitgame": {
-        "url": "https://store.steampowered.com/public/shared/images/responsive/share_steam_logo.png",
-        "filename": "hitgame.png",
-        "source_note": "Steam official share logo",
+        "url": "https://store.steampowered.com/favicon.ico",
+        "filename": "hitgame.ico",
+        "source_note": "Steam official favicon",
     },
 }
 
