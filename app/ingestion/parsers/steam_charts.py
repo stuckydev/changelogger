@@ -172,6 +172,8 @@ def _entry_from_rank(row: object, *, observed_at: datetime, now: datetime) -> Pa
     else:
         return None
 
+    reason = f"{reason} ({released_at:%d.%m.%Y})"
+
     return ParsedEntry(
         external_id=str(appid),
         title=name,

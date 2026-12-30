@@ -831,9 +831,9 @@ def _check_hitgame() -> None:
         "ROB RUN",
         "Launch Week Hit",
     ]
-    assert entries[0].highlights == ["New popular release"]
-    assert entries[1].highlights == ["Sustained hype"]
-    assert entries[2].highlights == ["New popular release"]
+    assert entries[0].highlights == ["New popular release (11.12.2026)"]
+    assert entries[1].highlights == ["Sustained hype (04.11.2026)"]
+    assert entries[2].highlights == ["New popular release (27.12.2026)"]
     assert entries[0].external_id == "2694490"
     assert entries[0].source_url == "https://store.steampowered.com/app/2694490/"
     assert entries[0].published_at == datetime(2026, 12, 28)
