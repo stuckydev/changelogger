@@ -55,6 +55,15 @@
       });
   }
 
+  function normalizeFeedHtml(html) {
+    const holder = document.createElement("div");
+    holder.innerHTML = html.trim();
+    return holder.innerHTML.trim();
+  }
+
+  // Snapshot before sticky z-index writes; live innerHTML later differs even when the feed is unchanged.
+  let lastFeedHtml = feedRoot ? normalizeFeedHtml(feedRoot.innerHTML) : "";
+
   function refreshFeed() {
     if (!feedRoot) return Promise.resolve();
     feedRoot.setAttribute("aria-busy", "true");
@@ -66,6 +75,9 @@
         return response.text();
       })
       .then((html) => {
+        const nextHtml = normalizeFeedHtml(html);
+        if (nextHtml === lastFeedHtml) return;
+        lastFeedHtml = nextHtml;
         feedRoot.innerHTML = html;
         applyFeedFocus();
       })
