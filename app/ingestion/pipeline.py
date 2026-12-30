@@ -5,7 +5,15 @@ from typing import assert_never
 from app.catalog.apps import AppConfig, ParserType
 from app.ingestion.errors import FetchError
 from app.ingestion.normalize import finalize_entry
-from app.ingestion.parsers import cachyos_blog, cursor_html, github_releases, mtgarena_notes, rss, todoist_html
+from app.ingestion.parsers import (
+    ai_models,
+    cachyos_blog,
+    cursor_html,
+    github_releases,
+    mtgarena_notes,
+    rss,
+    todoist_html,
+)
 from app.models.changelog import ParsedEntry, pick_recent
 from app.settings import POWERTOYS_HIGHLIGHT_MAX_CHARS
 
@@ -46,5 +54,7 @@ async def _parse_source(app: AppConfig) -> list[ParsedEntry]:
             return await mtgarena_notes.parse(app)
         case "cachyos_blog":
             return await cachyos_blog.parse(app)
+        case "ai_models":
+            return await ai_models.parse(app)
         case _:
             assert_never(parser)
