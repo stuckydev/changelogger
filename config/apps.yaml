@@ -1,7 +1,7 @@
 # App configuration — add new apps here.
 # parser: rss | todoist_html | github_releases | cursor_html | mtgarena_notes | cachyos_blog | ai_models | steam_charts
 # github_releases: set github_repo (releases page URL is derived automatically)
-# highlight_limit / highlight_terms / entries_limit: optional per-app policy
+# highlight_limit / highlight_terms / entries_limit / jump_label: optional per-app policy
 # logo_url: optional, defaults to /static/logos/{slug}.{png,ico,...}
 # category: saas | selfhosted | games | utilities
 
@@ -46,10 +46,12 @@ apps:
       - Limited
 
   - slug: hitgame
-    name: Hitgame
+    name: Games
     category: games
     source_url: https://store.steampowered.com/charts/mostplayed
     parser: steam_charts
+    entries_limit: 3
+    jump_label: Zum Game
 
   - slug: winutil
     name: WinUtil
@@ -81,4 +83,5 @@ apps:
     category: saas
     source_url: https://openai.com/news/rss.xml
     parser: ai_models
-    entries_limit: 8
+    entries_limit: 3
+    jump_label: Zu den News

@@ -35,7 +35,7 @@ from app.ingestion.parsers.github_releases import (
 )
 from app.ingestion.parsers.mtgarena_notes import parse_mtgarena_notes
 from app.ingestion.parsers.rss import parse_rss
-from app.ingestion.parsers.steam_charts import parse_steam_charts
+from app.ingestion.parsers.steam_charts import parse_steam_charts, review_summary_from_html
 from app.ingestion.parsers.todoist_html import parse_todoist_html
 from app.ingestion.pipeline import parse_recent
 from app.models.changelog import ParsedEntry, StoredEntry, pick_recent
@@ -716,7 +716,7 @@ def _check_ai_models() -> None:
         source_url="https://openai.com/news/rss.xml",
         parser="ai_models",
         category="saas",
-        entries_limit=8,
+        entries_limit=3,
     )
     original = ai_models.fetch_text
     ai_models.fetch_text = _fake_fetch
@@ -837,8 +837,25 @@ def _check_hitgame() -> None:
     assert entries[0].external_id == "2694490"
     assert entries[0].source_url == "https://store.steampowered.com/app/2694490/"
     assert entries[0].published_at == datetime(2026, 12, 28)
-    picked = pick_recent(entries, limit=2)
-    assert [entry.title for entry in picked] == ["Path of Exile 2", "ROB RUN"]
+    picked = pick_recent(entries, limit=3)
+    assert [entry.title for entry in picked] == [
+        "Path of Exile 2",
+        "ROB RUN",
+        "Launch Week Hit",
+    ]
+    html = """
+    <a class="user_reviews_summary_row" data-tooltip-html="77% of the 153,290 user reviews in your language are positive"
+       itemprop="aggregateRating">
+      <span class="game_review_summary">Mostly Positive</span>
+      <span class="responsive_hidden">(153,290)</span>
+      <meta content="153290" itemprop="reviewCount"/>
+    </a>
+    """
+    assert review_summary_from_html(html) == "Mostly Positive · 77% (153,290)"
+    assert review_summary_from_html("<html></html>") is None
+    assert review_summary_from_html(
+        '<a itemprop="aggregateRating"><span class="game_review_summary">No user reviews</span></a>'
+    ) is None
 
 
 def _check_catalog() -> None:
@@ -862,6 +879,7 @@ def _check_catalog() -> None:
     assert apps["cursor"].source_url == "https://cursor.com/changelog"
     assert apps["todoist"].source_url == "https://www.todoist.com/help/todoist/product-updates/2026-changelog-HD3jJAtLd"
     assert apps["cursor"].entries_limit == 2
+    assert apps["cursor"].jump_label == "Zum Changelog"
     assert apps["dockhand"].parser == "github_releases"
     assert apps["dockhand"].github_repo == "Finsys/dockhand"
     assert apps["dockhand"].source_url == "https://github.com/Finsys/dockhand/releases"
@@ -873,11 +891,14 @@ def _check_catalog() -> None:
     assert apps["cachyos"].logo_src.endswith("cachyos.webp")
     assert apps["ai-models"].parser == "ai_models"
     assert apps["ai-models"].name == "AI Models"
-    assert apps["ai-models"].entries_limit == 8
+    assert apps["ai-models"].entries_limit == 3
+    assert apps["ai-models"].jump_label == "Zu den News"
     assert apps["ai-models"].logo_src.endswith("ai-models.webp")
-    assert apps["hitgame"].name == "Hitgame"
+    assert apps["hitgame"].name == "Games"
     assert apps["hitgame"].parser == "steam_charts"
     assert apps["hitgame"].category == "games"
+    assert apps["hitgame"].entries_limit == 3
+    assert apps["hitgame"].jump_label == "Zum Game"
     assert apps["hitgame"].source_url == "https://store.steampowered.com/charts/mostplayed"
 
 
