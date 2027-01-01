@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal, assert_never
 from urllib.parse import urljoin
 
@@ -14,7 +14,7 @@ from app.catalog.apps import AppConfig
 from app.ingestion.errors import FetchError
 from app.ingestion.fetcher import fetch_text
 from app.models.changelog import ParsedEntry
-from app.utils.date_utils import now_utc_naive, parse_datetime, parse_datetime_or_now
+from app.utils.date_utils import now_display, parse_datetime, parse_datetime_or_now
 
 logger = logging.getLogger(__name__)
 
@@ -190,8 +190,7 @@ def parse_anthropic_models(content: str, *, source_url: str) -> list[ParsedEntry
 def parse_xai_release_notes(content: str, *, source_url: str) -> list[ParsedEntry]:
     soup = BeautifulSoup(content, "html.parser")
     entries: list[ParsedEntry] = []
-    year = now_utc_naive().year
-    last_month: int | None = None
+    today = now_display().date()
     current_date: datetime | None = None
     for el in soup.find_all(["h2", "h3", "div"]):
         text = _clean(el.get_text(" ", strip=True))
@@ -199,10 +198,7 @@ def parse_xai_release_notes(content: str, *, source_url: str) -> list[ParsedEntr
         if date_match and el.name == "div":
             month = _MONTHS[date_match.group(1).lower()]
             day = int(date_match.group(2))
-            if last_month is not None and month > last_month:
-                year -= 1
-            last_month = month
-            current_date = datetime(year, month, day)
+            current_date = _yearless_date(month, day, today)
             continue
         if el.name != "h3" or current_date is None:
             continue
@@ -422,6 +418,21 @@ def _model_name(title: str) -> str:
         if _MODEL_RE.search(head) and len(head) <= 56:
             return head.strip()
     return cleaned or title
+
+
+def _yearless_date(month: int, day: int, today: date) -> datetime | None:
+    # shortcut: yearless notes take the latest non-future occurrence; a January date seen later in January next year can still be off by one year
+    year = today.year
+    try:
+        published = datetime(year, month, day)
+    except ValueError:
+        return None
+    if published.date() > today:
+        try:
+            return datetime(year - 1, month, day)
+        except ValueError:
+            return None
+    return published
 
 
 def _parse_mdy(value: str) -> datetime | None:

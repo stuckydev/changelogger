@@ -21,6 +21,7 @@ from app.ingestion.parsers.ai_models import (
     parse_anthropic_models,
     parse_deepseek_changelog,
     parse_rss_models,
+    parse_xai_release_notes,
 )
 from app.ingestion.parsers import rss as rss_parser
 from app.ingestion.parsers.cachyos_blog import highlights_from_cachyos_html, parse_cachyos_rss
@@ -40,9 +41,9 @@ from app.ingestion.parsers.todoist_html import parse_todoist_html
 from app.ingestion.pipeline import parse_recent
 from app.models.changelog import ParsedEntry, StoredEntry, pick_recent
 from app.presentation.highlight import highlight_terms
-from app.presentation.view_models import build_feed_views
+from app.presentation.view_models import build_feed_views, format_relative_date
 from app.settings import POWERTOYS_HIGHLIGHT_MAX_CHARS
-from app.utils.date_utils import DISPLAY_TZ, seconds_until_next_sync
+from app.utils.date_utils import DISPLAY_TZ, now_display, now_utc_naive, seconds_until_next_sync
 import app.storage.db as storage_db
 from app.storage.entries_repo import count_entries, list_entries, replace_recent
 from app.storage.schema import init_schema
@@ -656,6 +657,20 @@ ANTHROPIC_HTML = """
 </body></html>
 """
 
+XAI_HTML = """
+<html><body>
+<div>October 14</div>
+<h3 id="grok-voice-30">Grok Voice 3.0 is available</h3>
+<p>Speech to Speech.</p>
+<div>September 21</div>
+<h3 id="grok-47">Grok 4.7</h3>
+<p>Frontier model.</p>
+<div>September 17</div>
+<h3 id="grok-voice-transcribe-20">Grok Voice Transcribe 2.0</h3>
+<p>Speech to text.</p>
+</body></html>
+"""
+
 DEEPSEEK_MD = """# Change Log
 
 ## Date: 2026-12-25
@@ -697,6 +712,31 @@ def _check_ai_models() -> None:
     assert len(deepseek) == 1
     assert deepseek[0].title == "DeepSeek-V4.1-Flash-1214 Update"
     assert "updated to DeepSeek-V4.1-Flash-1214" in deepseek[0].highlights[0]
+
+    today = now_display().date()
+    xai = parse_xai_release_notes(
+        XAI_HTML, source_url="https://docs.grok.com/developers/release-notes"
+    )
+    assert [entry.title for entry in xai] == [
+        "Grok Voice 3.0",
+        "Grok 4.7",
+        "Grok Voice Transcribe 2.0",
+    ]
+    assert [(entry.published_at.month, entry.published_at.day) for entry in xai] == [
+        (10, 14),
+        (9, 21),
+        (9, 17),
+    ]
+    for entry in xai:
+        assert entry.published_at.date() <= today
+        month_day = (entry.published_at.month, entry.published_at.day)
+        expected_year = today.year if month_day <= (today.month, today.day) else today.year - 1
+        assert entry.published_at.year == expected_year
+        assert format_relative_date(entry.published_at) != "heute" or entry.published_at.date() == today
+
+    now = now_utc_naive()
+    assert format_relative_date(now) == "heute"
+    assert format_relative_date(now + timedelta(days=10)) != "heute"
 
     fetched: list[str] = []
 

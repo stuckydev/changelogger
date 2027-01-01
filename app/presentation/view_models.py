@@ -76,11 +76,11 @@ def days_since(value: datetime) -> int:
 
 def format_relative_date(value: datetime) -> str:
     delta = days_since(value)
-    if delta <= 0:
+    if delta == 0:
         return "heute"
     if delta == 1:
         return "gestern"
-    if delta < 7:
+    if 1 < delta < 7:
         return f"vor {delta} Tagen"
     return format_date(value)
 
